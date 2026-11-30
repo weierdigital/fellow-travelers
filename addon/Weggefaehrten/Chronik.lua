@@ -254,7 +254,7 @@ local function Build(f)
     f.offset = 0
     ns:RefreshChronik()
   end)
-  f.sort:SetPoint("TOPLEFT", f, "TOPLEFT", 244 + 300, -2)
+  f.sort:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 8)
 
   f.tabs = {}
   for i, m in ipairs(MODES) do
@@ -314,6 +314,9 @@ local function Build(f)
   -- rechte Seite
   f.who = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   f.who:SetPoint("TOPLEFT", f, "TOPLEFT", 244, -6)
+  f.who:SetWidth(440)
+  f.who:SetJustifyH("LEFT")
+  f.who:SetWordWrap(false)
   f.facts = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.facts:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -6)
   f.facts:SetWidth(440)

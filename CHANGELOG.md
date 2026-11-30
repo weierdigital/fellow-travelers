@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+- **Nur wer wirklich dabei war:** bewerten lassen sich Mitspieler ab 5 Minuten zusammen oder nach einem gemeinsam
+  besiegten Boss. Schon Bewertete bleiben sichtbar.
+- **Frühere Gruppen (24 Std.):** „Nicht jetzt“ verliert nichts mehr. Oben im Gruppe-Reiter eine Auswahl der letzten
+  Gruppen mit Stand „x von y bewertet“; übersteht /reload.
+- **Früh weg:** wer den Dungeon mittendrin verlässt, ist im Gruppe-Reiter markiert, der Marken-Knopf zeigt „Leaver?“.
+  Gesetzt wird nichts automatisch.
+- **Farbmarke im Gruppenfinder:** grün (Liebling dabei), rot (Gemiedener dabei), blau (bekannt). Im Blizzard-Finder
+  und in „LFG - How It Should Be“ (Gruppen, Spieler auf Gruppensuche, Flüsternachrichten).
+- **Schnittstelle für andere Addons:** `WeggefaehrtenAPI.GetRating("Name-Realm")`.
+- **Optionen in zwei Spalten**, lange Texte brechen um. Chronik: Sortierknopf unten links, Kopfzeile läuft nicht
+  mehr in den Knopf. Namen vom eigenen Realm ohne „-“ am Ende.
+
 ## 0.7.0
 
 - **Sprache „Unbekannt“** ist der Standard für neue Spieler: der Botenrabe flüstert dann auf Englisch. Spieler,

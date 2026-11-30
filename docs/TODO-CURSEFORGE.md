@@ -38,7 +38,9 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 ## Projektseite
 
 - [ ] Logo 400x400 (Buch/Rabe), passend zum Icon in der TOC
-- [ ] 4 Screenshots: Gruppe bewerten, Profil, Chronik, Tooltip mit Sternen
+- [ ] Screenshots (docs/screenshots): Gruppe-Reiter und Rechtsklick auf sich selbst da; noch: Gruppe-Reiter mit
+      0.8.0 (Namen ohne „-“, ein paar Sterne gesetzt), Chronik, Profil eines Beispielspielers, Tooltip mit Sternen,
+      Farbmarken im Gruppenfinder. Keine echten fremden Spielernamen.
 - [ ] Beschreibung englisch zuerst (kurz), Deutsch darunter
 - [ ] Kategorien: Group, Chat & Communication
 - [ ] Changelog englisch (Workflow nimmt den Abschnitt der Version)
@@ -73,6 +75,20 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 - [x] Export und Import als Text (Sicherung, Umzug auf anderen Rechner)
 - [x] `/wf demo`: Beispieldaten nur zur Ansicht (für Screenshots), nichts wird gespeichert
 - [ ] Classic Era / MoP Classic: prüfen, ob Menü-API und Gruppenfinder dort gehen (mehrere Interface-Nummern)
+
+### Runde 2 (Vergleich mit 12 weiteren Addons, 30.11.2026)
+
+Am nächsten dran: MythicFriendRater (Retail), SquadRank, McAwesome Reviews, PugCheck, Worth Remembering,
+GroupNotes, Dossier Forever (alle mit Forever-Version außer MFR).
+
+- ~~Rolle zählt~~ (verworfen: es geht um den Menschen, nicht ums Können): Tooltip/Profil „als Tank 5, als Schaden 2“ (Einträge haben die Rolle schon)
+- [x] Nur wer lange genug dabei war: Bewerten erst ab z. B. 5 Minuten zusammen oder einem gemeinsamen Boss
+- [x] Offene Bewertungen: übersprungene Gruppen der letzten 24 h bleiben im Gruppe-Reiter wählbar
+- [x] Vorzeitig gegangen: im Gruppe-Reiter kennzeichnen und „Leaver“ anbieten (nie automatisch)
+- [x] Bewerbungen auf deine Gruppe (Forever: Spielerliste und Flüstern in LFG HISB, plus `WeggefaehrtenAPI`): Sterne an den Bewerbern in „LFG - How It Should Be“ (Requests.lua prüfen)
+- [x] Gruppenliste: Farbmarke an Gruppen mit Lieblingen/Gemiedenen (nicht nur Tooltip)
+- ~~Tastenkürzel~~ (verworfen): und `/wf rate target 5`
+- Twinks erkennen: geht nicht automatisch (WoW zeigt fremde Accounts nicht), daher nicht
 
 ## Bewusst nicht
 

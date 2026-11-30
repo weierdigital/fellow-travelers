@@ -33,6 +33,8 @@ local function Names(entry)
   return out
 end
 
+ns.LFGNames = Names
+
 -- Zeilen für den Tooltip; true, wenn etwas hinzukam
 function ns:AddLFGLines(tooltip, entry)
   if not (tooltip and tooltip.AddLine and type(entry) == "table") then return false end
@@ -76,3 +78,28 @@ end
 
 ns:On("ADDON_LOADED", Hook)
 ns:On("PLAYER_LOGIN", Hook)
+
+-- Farbmarke an seinen Zeilen (Gruppen, Spieler auf Gruppensuche, Flüsternachrichten an dich): Zeilen sind Frames
+-- mit entry (Tabelle) und name (Schrift). Gesucht wird unter LFGParentFrame, nur solange es sichtbar ist.
+local function ScanRows(frame, depth)
+  if depth > 12 or not frame.IsVisible or not frame:IsVisible() then return end
+  local entry = rawget(frame, "entry")
+  if type(entry) == "table" and type(rawget(frame, "name")) == "table" then
+    local fulls = {}
+    for _, n in ipairs(Names(entry)) do fulls[#fulls + 1] = n.full end
+    ns:MarkFrame(frame, ns:Verdict(fulls))
+  end
+  if frame.GetChildren then
+    for _, child in ipairs({ frame:GetChildren() }) do ScanRows(child, depth + 1) end
+  end
+end
+ns.ScanLFGRows = function(root) ScanRows(root, 0) end
+
+local poll, elapsed = CreateFrame("Frame"), 0
+poll:SetScript("OnUpdate", function(_, dt)
+  elapsed = elapsed + (dt or 0)
+  if elapsed < 0.5 then return end
+  elapsed = 0
+  local root = ns.lfgHooked and rawget(_G, "LFGParentFrame")
+  if root and root.IsVisible and root:IsVisible() then pcall(ScanRows, root, 0) end
+end)

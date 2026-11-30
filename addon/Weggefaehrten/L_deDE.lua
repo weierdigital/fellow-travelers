@@ -196,4 +196,8 @@ ns.LOCALES.deDE = {
   ["Click: choose language. Kept for all meetings."] = "Klick: Sprache wählen. Bleibt für alle Treffen.",
   ["Show the minimap button"] = "Knopf an der Minikarte zeigen",
   ["Drag: move around the minimap"] = "Ziehen: um die Minikarte verschieben",
+  ["Data"] = "Daten",
+  ["%d of %d rated"] = "%d von %d bewertet",
+  ["Earlier groups (24 h)"] = "Frühere Gruppen (24 Std.)",
+  ["left early"] = "früh weg",
 }

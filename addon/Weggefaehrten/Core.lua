@@ -157,6 +157,8 @@ end
 -- Anzeige: ohne Realm, wenn es der eigene ist
 function ns.ShortName(full)
   if not full then return "?" end
+  local bare = full:match("^([^%-]+)%-$")
+  if bare then return bare end
   local n, r = full:match("^([^%-]+)%-(.+)$")
   if n and r == ns.MyRealm() then return n end
   return full
@@ -507,6 +509,20 @@ function ns:RateInfo(info, data)
   ns:Rate(p, data)
   return p
 end
+
+-- Schnittstelle für andere Addons (Gruppenfinder, Bulletin Boards …), nur lesen:
+--   local stars, label, note, verdict = WeggefaehrtenAPI.GetRating("Name-Realm")
+--   verdict: "avoid" (1-2 Sterne oder schlechte Markierung), "fav" (4-5), "known" oder nil
+WeggefaehrtenAPI = {
+  version = 1,
+  GetRating = function(name)
+    local full = type(name) == "string" and ns.FullName(name)
+    local p = full and ns.db and ns:Find(full)
+    if not p then return nil end
+    local s = ns:Summary(p)
+    return s.stars, s.stars and ns.STAR_TEXT[s.stars] or nil, s.note, ns.Verdict and ns:Verdict({ full }) or nil
+  end,
+}
 
 -- Slash-Befehle -------------------------------------------------------------------------------------
 SLASH_WEGGEFAEHRTEN1 = "/wf"

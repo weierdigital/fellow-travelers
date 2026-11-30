@@ -268,6 +268,8 @@ class Addon:
             loader((ADDON_DIR / name).read_text(encoding="utf-8"), "@" + name, self.ns)
         self.fire("ADDON_LOADED", "Weggefaehrten")
         self.fire("PLAYER_LOGIN")
+        # Mindestzeit zusammen nur im eigenen Test (test_short_stays_are_not_offered)
+        self.run("ns.MIN_TOGETHER = 0")
 
     def fire(self, event, *args):
         self.g._fire(event, *args)

@@ -50,63 +50,79 @@ end
 -- (Esc > Optionen > AddOns > Weggefährten). Beide lesen beim Zeigen den aktuellen Stand.
 local function BuildInto(f, withTitle)
   f.checks = {}
-  local y = -8
+  local top = -8
   if withTitle then
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
     title:SetText(ns.TITLE)
-    y = -48
+    top = -48
   end
   local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  sub:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
+  sub:SetPoint("TOPLEFT", f, "TOPLEFT", 16, top)
   sub:SetText(L["Your own stars, tags and notes about other players. Everything stays on your computer."])
-  y = y - 24
-  for _, sec in ipairs(SECTIONS) do
-    local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    head:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
-    head:SetText(L[sec.title])
-    y = y - 22
-    for _, item in ipairs(sec.items) do
-      if item.choice then
-        -- Auswahl: Knöpfe nebeneinander, einer ist an
-        local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", f, "TOPLEFT", 24, y - 5)
-        label:SetText(L[item.text])
-        f.choices = f.choices or {}
-        local drop = ns:Dropdown(f, 180, {
-          title = L[item.text],
-          items = function()
-            local out = {}
-            for _, opt in ipairs(ns[item.choice]) do out[#out + 1] = { id = opt.id, text = L[opt.text] .. "  |cff999999" .. L[opt.tip] .. "|r" } end
-            return out
-          end,
-          get = function() return ns:Opt(item.key) end,
-          set = function(id) ns:SetOpt(item.key, id) end,
-        })
-        -- Auf dem Knopf nur der kurze Name
-        function drop:Refresh()
-          for _, opt in ipairs(ns[item.choice]) do if opt.id == ns:Opt(item.key) then self:SetText(L[opt.text]) end end
-        end
-        drop:SetPoint("TOPLEFT", f, "TOPLEFT", 90, y)
-        f.choices[#f.choices + 1] = { key = item.key, drop = drop }
-        y = y - 28
-      else
-      local c = ns:Check(f, L[item.text], function(on)
-        if item.set then item.set(on) else ns:SetOpt(item.key, on) end
-      end)
-      c:SetPoint("TOPLEFT", f, "TOPLEFT", 20, y)
-      c.item = item
-      f.checks[#f.checks + 1] = c
-      y = y - 24
-      end
-    end
-    y = y - 8
+  top = top - 24
+
+  -- Zwei Spalten: links „Gruppe“, rechts Botenrabe, Anzeige, Sprache, Daten. Lange Texte brechen um.
+  local W = f.width or 680
+  local colW = math.floor(W / 2) - 20
+  local cols = { 16, math.floor(W / 2) + 4 }
+
+  local function Head(text, x, y)
+    local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+    h:SetText(text)
+    return y - 22
   end
+
+  local function Item(item, x, y)
+    if item.choice then
+      local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      label:SetPoint("TOPLEFT", f, "TOPLEFT", x + 8, y - 5)
+      label:SetText(L[item.text])
+      f.choices = f.choices or {}
+      local drop = ns:Dropdown(f, 170, {
+        title = L[item.text],
+        items = function()
+          local out = {}
+          for _, opt in ipairs(ns[item.choice]) do out[#out + 1] = { id = opt.id, text = L[opt.text] .. "  |cff999999" .. L[opt.tip] .. "|r" } end
+          return out
+        end,
+        get = function() return ns:Opt(item.key) end,
+        set = function(id) ns:SetOpt(item.key, id) end,
+      })
+      function drop:Refresh() -- auf dem Knopf nur der kurze Name
+        for _, opt in ipairs(ns[item.choice]) do if opt.id == ns:Opt(item.key) then self:SetText(L[opt.text]) end end
+      end
+      drop:SetPoint("TOPLEFT", f, "TOPLEFT", x + 70, y)
+      f.choices[#f.choices + 1] = { key = item.key, drop = drop }
+      return y - 28
+    end
+    local c = ns:Check(f, L[item.text], function(on)
+      if item.set then item.set(on) else ns:SetOpt(item.key, on) end
+    end)
+    c:SetPoint("TOPLEFT", f, "TOPLEFT", x + 4, y)
+    c.label:SetWidth(colW - 30)
+    c.label:SetJustifyH("LEFT")
+    c.label:SetWordWrap(true)
+    c.item = item
+    f.checks[#f.checks + 1] = c
+    local h = c.label:GetStringHeight() or 12
+    return y - math.max(24, math.min(h, 40) + 10)
+  end
+
+  local function Section(sec, x, y)
+    y = Head(L[sec.title], x, y)
+    for _, item in ipairs(sec.items) do y = Item(item, x, y) end
+    return y - 8
+  end
+
+  Section(SECTIONS[1], cols[1], top)
+  local y = top
+  for i = 2, #SECTIONS do y = Section(SECTIONS[i], cols[2], y) end
+
   -- Sprache der Oberfläche
-  local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  head:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
-  head:SetText(L["Addon language"])
-  f.uiLang = ns:Dropdown(f, 180, {
+  y = Head(L["Addon language"], cols[2], y)
+  f.uiLang = ns:Dropdown(f, 170, {
     title = L["Addon language"],
     tip = L["Applies after /reload."],
     items = function()
@@ -120,23 +136,24 @@ local function BuildInto(f, withTitle)
       f.reload:SetShown(ns:UILang() ~= ns:ActiveLang())
     end,
   })
-  f.uiLang:SetPoint("TOPLEFT", f, "TOPLEFT", 20, y - 18)
+  f.uiLang:SetPoint("TOPLEFT", f, "TOPLEFT", cols[2] + 4, y)
   f.reload = ns:Button(f, L["Reload now"], 120, function() if ReloadUI then ReloadUI() end end)
   f.reload:SetPoint("LEFT", f.uiLang, "RIGHT", 8, 0)
   f.reload:Hide()
-  y = y - 52
+  y = y - 36
 
   -- Daten: sichern, einlesen, Beispieldaten
-  f.export = ns:Button(f, L["Export"], 110, function() ns:OpenExport() end)
-  f.export:SetPoint("TOPLEFT", f, "TOPLEFT", 20, y)
-  f.import = ns:Button(f, L["Import"], 110, function() ns:OpenImport() end)
-  f.import:SetPoint("LEFT", f.export, "RIGHT", 6, 0)
-  f.demo = ns:Button(f, L["Example data"], 130, function() ns:ToggleDemo() end)
-  f.demo:SetPoint("LEFT", f.import, "RIGHT", 6, 0)
-  y = y - 30
+  y = Head(L["Data"], cols[2], y)
+  local bw = math.floor((colW - 8) / 3)
+  f.export = ns:Button(f, L["Export"], bw, function() ns:OpenExport() end)
+  f.export:SetPoint("TOPLEFT", f, "TOPLEFT", cols[2] + 4, y)
+  f.import = ns:Button(f, L["Import"], bw, function() ns:OpenImport() end)
+  f.import:SetPoint("LEFT", f.export, "RIGHT", 4, 0)
+  f.demo = ns:Button(f, L["Example data"], bw, function() ns:ToggleDemo() end)
+  f.demo:SetPoint("LEFT", f.import, "RIGHT", 4, 0)
 
   f.help = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.help:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y - 4)
+  f.help:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 8)
   f.help:SetText(L["/wf  window · /wf group  rate group · /wf check  group check · /wf <name>  search"])
 end
 
@@ -156,6 +173,7 @@ ns:AddTab("optionen", "Options", function(f) BuildInto(f, false) end, RefreshChe
 -- Spielmenü
 local panel = CreateFrame("Frame", "WeggefaehrtenSettings")
 panel.name = ns.TITLE
+panel.width = 640
 panel:SetScript("OnShow", function(self)
   if not self.built then self.built = true BuildInto(self, true) end
   RefreshChecks(self)

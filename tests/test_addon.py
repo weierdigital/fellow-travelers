@@ -24,7 +24,7 @@ def test_no_glyphs_the_wow_font_cannot_show():
 
 
 OWN_GLOBALS = {"WeggefaehrtenDB", "SLASH_WEGGEFAEHRTEN1", "SLASH_WEGGEFAEHRTEN2", "Weggefaehrten_OnCompartmentClick",
-               "Weggefaehrten_OnCompartmentEnter", "Weggefaehrten_OnCompartmentLeave"}
+               "Weggefaehrten_OnCompartmentEnter", "Weggefaehrten_OnCompartmentLeave", "WeggefaehrtenAPI"}
 
 
 def test_never_overwrites_blizzard_globals(addon):
@@ -1010,7 +1010,7 @@ def test_every_ui_text_has_german_and_french():
         table = a.run(f"return ns.LOCALES.{code}")
         have = set(table.keys())
         # Texte, die in allen Sprachen gleich sind, brauchen keinen Eintrag
-        same = {"Ninja", "AFK", "Leaver", "Tank", "Level %d"} if code == "deDE" else {"Ninja", "AFK", "Leaver", "Tank", "Options", "Note"}
+        same = {"Ninja", "AFK", "Leaver", "Tank", "Level %d", "Leaver?"} if code == "deDE" else {"Ninja", "AFK", "Leaver", "Tank", "Options", "Note"}
         missing = {k.replace('\\"', '"').replace("\\n", "\n") for k in keys} - have - same - {"..."}
         assert not missing, (code, sorted(missing)[:10])
 
@@ -1191,3 +1191,91 @@ def test_rate_by_command_and_welcome():
     assert e.stars == 4 and e.note == "nette Heilerin"
     a.g.SlashCmdList.WEGGEFAEHRTEN("rate Lia 9")
     assert any("So geht's" in m for m in a.printed())
+
+
+def test_short_stays_are_not_offered(addon):
+    addon.run(f"ns.MIN_TOGETHER = 300 _setGroup({{ {PARTY_A}, {PARTY_B} }})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run(f"_now = _now + 60 _setGroup({{ {PARTY_B} }})")  # Brakk nach 1 Minute weg
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run("_now = _now + 600 ns:OpenGroupRating(true)")
+    assert {r.info.name for r in group_rows(addon)} == {"Lia"}
+    # gemeinsamer Boss zählt auch bei kurzer Zeit
+    addon.run("_setGroup({})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run(f"_now = _now + 10 ns.lastSession = nil _setGroup({{ {PARTY_A} }})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1)
+    addon.run("ns:OpenGroupRating(false)")
+    assert {r.info.name for r in group_rows(addon)} == {"Brakk"}
+
+
+def test_left_early_offers_leaver(addon):
+    dungeon_group(addon)
+    addon.run(f"_setGroup({{ {PARTY_B} }})")  # Brakk geht mitten im Dungeon
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run("ns:OpenGroupRating(false)")
+    rows = {r.info.name: r for r in group_rows(addon)}
+    b = rows["Brakk"]
+    assert "früh weg" in b.history.GetText(b.history) and "Leaver?" in b.marks.text.GetText(b.marks.text)
+    assert "Leaver?" not in rows["Lia"].marks.text.GetText(rows["Lia"].marks.text)
+    assert addon.run("return ns:Find('Brakk-Everlook') == nil or ns:LastRating(ns:Find('Brakk-Everlook')) == nil")
+    toggle_mark(addon, b, "Verlässt die Gruppe")
+    addon.run("ns:SaveGroupRating()")
+    assert addon.run("return ns:LastRating(ns:Find('Brakk-Everlook')).tags.leaver") is True
+    # nach dem Dungeon gegangen: nicht „früh weg“
+    a2 = Addon()
+    dungeon_group(a2)
+    a2.run("_instance = { false, 'none', nil }")
+    a2.fire("PLAYER_ENTERING_WORLD")
+    a2.run(f"_setGroup({{ {PARTY_B} }})")
+    a2.fire("GROUP_ROSTER_UPDATE")
+    a2.run("ns:OpenGroupRating(false)")
+    b2 = [r for r in group_rows(a2) if r.info.name == "Brakk"][0]
+    assert "früh weg" not in b2.history.GetText(b2.history)
+
+
+def test_earlier_groups_stay_for_a_day(addon):
+    dungeon_group(addon)
+    addon.run("_setGroup({}) _instance = { false, 'none', nil }")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run(f"_now = _now + 3600 _setGroup({{ {PARTY_A} }})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.run("_setGroup({})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    assert addon.run("return #ns.recent") == 2
+    b = reload_in_dungeon(addon, minutes=60)
+    assert b.run("return #ns.recent") == 2
+    b.run("ns:OpenGroupRating(false)")
+    gp = "local gp for _, f in ipairs(_frames) do if rawget(f, 'raidNote') then gp = f end end "
+    texts, chosen = pick(b, gp + "gp.pick:Click()", "Todesminen")
+    assert len(texts) == 3 and sum("Todesminen" in t for t in texts) == 2  # aktuelle + 2 frühere
+    assert {r.info.name for r in group_rows(b)} == {"Brakk", "Lia"}
+    c = reload_in_dungeon(b, minutes=25 * 60)
+    assert c.run("return #ns:RecentGroups()") == 0
+
+
+def test_finder_marks_and_api(addon):
+    addon.run("ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway' }), { stars = 5 }) "
+              "ns:Rate(ns:Resolve({ name = 'Brakk' }), { stars = 1 })")
+    assert addon.run("return ns:Verdict({ 'Lia-MirageRaceway' })") == "fav"
+    assert addon.run("return ns:Verdict({ 'Lia-MirageRaceway', 'Brakk-Everlook' })") == "avoid"
+    assert addon.run("return ns:Verdict({ 'Fremd-Everlook' })") is None
+    stars, label, note, verdict = addon.run("return WeggefaehrtenAPI.GetRating('Lia-MirageRaceway')")
+    assert stars == 5 and verdict == "fav"
+    assert addon.run("return WeggefaehrtenAPI.GetRating('Fremd')") is None
+    addon.run("LFGEnhanced = { PopulateListingTooltip = function() return true end }")
+    addon.fire("ADDON_LOADED", "LFG - How It Should Be")
+    addon.run("_root = CreateFrame() _r1 = CreateFrame() _r1.entry = { isGroup = true, leader = { name = 'Lia-MirageRaceway' } } "
+              "_r1.name = CreateFrame() _r2 = CreateFrame() _r2.entry = { isGroup = false, name = 'Brakk' } _r2.name = CreateFrame() "
+              "_r3 = CreateFrame() _r3.entry = { isGroup = false, name = 'Fremd' } _r3.name = CreateFrame() "
+              "_root._children = { _r1, _r2, _r3 } ns.ScanLFGRows(_root)")
+    assert addon.run("return _r1.wfMark ~= nil and _r1.wfMark:IsShown() and _r2.wfMark ~= nil") is True
+    assert addon.run("return _r3.wfMark") is None
+
+
+def test_short_name_without_realm():
+    a = Addon()
+    assert a.run("return ns.ShortName('Brakka-')") == "Brakka"
+    assert a.run("return ns.ShortName('Brakk-Everlook')") == "Brakk"
+    assert a.run("return ns.ShortName('Lia-MirageRaceway')") == "Lia-MirageRaceway"

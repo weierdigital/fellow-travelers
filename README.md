@@ -7,6 +7,8 @@ in deine Gruppe kommt.
 
 Alles bleibt auf deinem Rechner. Es werden keine Daten an andere Spieler oder Server geschickt.
 
+![Gruppe bewerten](docs/screenshots/group-tab.png)
+
 ## Funktionen
 
 - **Gruppe bewerten nach dem Dungeon:** Ein Fenster, alle Mitspieler, auch die, die schon gegangen sind.
@@ -24,6 +26,11 @@ Alles bleibt auf deinem Rechner. Es werden keine Daten an andere Spieler oder Se
   1 Stern. Im Dungeon erst nach dem Verlassen. 1 Stern kann den Spieler auf deine Ignorierliste setzen.
 - **Sprache je Spieler:** Deutsch, Englisch oder Französisch. Der Botenrabe flüstert in dieser Sprache, sie bleibt
   für alle weiteren Treffen gespeichert.
+
+## Für Addon-Autoren
+
+`WeggefaehrtenAPI.GetRating("Name-Realm")` liefert `stars, label, note, verdict` (verdict: `avoid`, `fav`, `known`
+oder nil). Nur lesen, keine Daten verlassen den Rechner.
 
 ## Bedienung
 

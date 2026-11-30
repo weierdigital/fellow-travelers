@@ -195,4 +195,9 @@ ns.LOCALES.frFR = {
   ["Click: choose language. Kept for all meetings."] = "Clic : choisir la langue. Retenu pour toutes les rencontres.",
   ["Show the minimap button"] = "Afficher le bouton de la minicarte",
   ["Drag: move around the minimap"] = "Glisser : déplacer autour de la minicarte",
+  ["Data"] = "Données",
+  ["%d of %d rated"] = "%d sur %d notés",
+  ["Earlier groups (24 h)"] = "Groupes précédents (24 h)",
+  ["Leaver?"] = "Leaver ?",
+  ["left early"] = "parti tôt",
 }

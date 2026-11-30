@@ -336,6 +336,13 @@ function RowMethods:ToggleTag(id)
   self:Changed()
 end
 
+-- Vorzeitig gegangen: in der Vorgeschichte-Spalte zeigen; die Marken bieten „Leaver“ an (nie automatisch)
+function RowMethods:SetLeftEarly(on)
+  self.leftEarly = on and true or nil
+  if on and self.history then self.history:SetText("|cffff9966" .. L["left early"] .. "|r") end
+  self:UpdateMarks()
+end
+
 function RowMethods:UpdateMarks()
   if not self.marks then return end
   local good, bad, first = 0, 0, nil
@@ -346,7 +353,9 @@ function RowMethods:UpdateMarks()
     end
   end
   local text
-  if good + bad == 0 then
+  if good + bad == 0 and self.leftEarly then
+    text = "|cffff9966" .. L["Leaver?"] .. "|r"
+  elseif good + bad == 0 then
     text = "|cff777777" .. L["Tags"] .. "|r"
   elseif good + bad == 1 then
     text = (first.bad and "|cffff7777" or "|cff77ff99") .. first.short .. "|r"

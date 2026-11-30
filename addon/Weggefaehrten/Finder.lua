@@ -91,6 +91,61 @@ local function HookTooltips()
   end
 end
 
+-- Farbmarke an Einträgen: rot = jemand Gemiedenes dabei (1-2 Sterne oder schlechte Markierung), grün = Liebling
+-- (4-5), blau = bekannt. Gemieden gewinnt. fulls = Liste von Name-Realm.
+local MARK_COLOR = { avoid = { 1, 0.25, 0.25 }, fav = { 0.25, 1, 0.45 }, known = { 0.4, 0.7, 1 } }
+
+function ns:Verdict(fulls)
+  local best
+  for _, full in ipairs(fulls) do
+    local p = full and ns:Find(full)
+    if p then
+      local s = ns:Summary(p)
+      local bad = false
+      for id in pairs(s.tags or {}) do if ns.TAG_BY_ID[id] and ns.TAG_BY_ID[id].bad then bad = true end end
+      if (s.stars and s.stars <= 2) or bad then return "avoid" end
+      if s.stars and s.stars >= 4 then best = "fav"
+      elseif not best and (s.stars or s.meetings > 0) then best = "known" end
+    end
+  end
+  return best
+end
+
+-- Schmaler Farbstreifen links am Eintrag (eigene Textur, Name und Aufbau des Eintrags bleiben unangetastet)
+function ns:MarkFrame(frame, verdict)
+  local mark = rawget(frame, "wfMark")
+  if not verdict then
+    if mark then mark:Hide() end
+    return
+  end
+  if not mark then
+    mark = frame:CreateTexture(nil, "OVERLAY")
+    mark:SetWidth(4)
+    mark:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -1)
+    mark:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 1)
+    rawset(frame, "wfMark", mark)
+  end
+  local c = MARK_COLOR[verdict]
+  mark:SetColorTexture(c[1], c[2], c[3], 0.9)
+  mark:Show()
+end
+
+-- Alle Namen eines Eintrags im Blizzard-Gruppenfinder: Anführer und, wenn die Schnittstelle sie liefert, Mitglieder
+local function ResultNames(id, leader)
+  local names = { ns.FullName(leader) }
+  local ok, info = pcall(C_LFGList.GetSearchResultInfo, id)
+  local n = ok and type(info) == "table" and tonumber(ns.Clean(info.numMembers)) or 0
+  local getter = C_LFGList.GetSearchResultPlayerInfo or C_LFGList.GetSearchResultMemberInfo
+  if getter and n > 1 then
+    for i = 1, math.min(n, 40) do
+      local ok2, m = pcall(getter, id, i)
+      local name = ok2 and type(m) == "table" and ns.Clean(m.name)
+      if type(name) == "string" and name ~= "" then names[#names + 1] = ns.FullName(name) end
+    end
+  end
+  return names
+end
+
 -- Liste: Sterne hinter den Namen ----------------------------------------------------------------------
 local function NameFontString(frame, short)
   local fs = rawget(frame, "Name")
@@ -108,6 +163,7 @@ function ns.DecorateEntry(frame, id)
   local leader = ns.LeaderOf(id)
   if not leader then return false end
   local full, short = ns.FullName(leader)
+  ns:MarkFrame(frame, ns:Verdict(ResultNames(id, leader)))
   local p = full and ns:Find(full)
   local s = p and ns:Summary(p)
   if not (s and s.stars) then return true end

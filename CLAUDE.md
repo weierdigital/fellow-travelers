@@ -14,6 +14,8 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     Frames im Finder mit `resultID` (Feld oder Listendaten), Name über `C_LFGList.GetSearchResultInfo().leaderName`;
     Tooltip über `Show`-Hook, Sterne in der Liste per Abfrage alle 0,4 s, solange der Finder offen ist.
     `/wf diag` schreibt den echten Aufbau nach `WeggefaehrtenDB.diag` (nach `/reload` lesbar).
+  - Farbmarken (`ns:Verdict`, `ns:MarkFrame` in `Finder.lua`): Streifen links am Eintrag, rot vor grün vor blau.
+    Schnittstelle für andere Addons: `WeggefaehrtenAPI.GetRating` (Core.lua).
   - `LFG.lua`: Anbindung an das Fremd-Addon „LFG - How It Should Be“ (`LFGEnhanced`): `hooksecurefunc` auf
     `LFGEnhanced.PopulateListingTooltip(tooltip, entry)` ergänzt Sterne/Markierungen/Notiz bekannter Anführer und
     Mitglieder. Nur lesen, an dem Addon nichts ändern; fehlt es, passiert nichts (`## OptionalDeps`).
@@ -42,6 +44,10 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     Beitritt bewerteter Spieler: Ton (`ns:JoinSound`), bei 1-2 Sternen im Raid Rückfrage-Fenster an den Raidleiter
     (`ns:OfferTellLeader`, nie ohne Bestätigung). Vote-Kick: `LFG_BOOT_PROPOSAL_UPDATE` merkt Ziel und Grund, beim
     nächsten Roster-Update ohne das Ziel Markierung `kicked` (`ns:MarkKicked`).
+    Bewertbar (`ns:Eligible`): ab `ns.MIN_TOGETHER` (300 s, in Tests 0) zusammen oder gemeinsamer Boss
+    (`ENCOUNTER_END`), Mitglieder tragen `joined`/`left`/`early`/`boss`. Frühere Gruppen: `ns.recent` /
+    `ns:RecentGroups()` (24 h, in `db.group.recent` über /reload), Auswahl oben im Reiter. „Früh weg“ = gegangen im
+    Dungeon vor `s.done` (Abschluss oder Verlassen); nur Hinweis, nie automatisch markiert.
     Die Gruppe (`ns.session`) übersteht `/reload`: bei `PLAYER_LOGOUT` nach `db.group`, beim Laden zurück, wenn ein
     Mitspieler wieder da ist (max. 3 h). Nach dem Dungeon fragt es nur, wenn noch jemand unbewertet ist.
   - `Gruss.lua`: Botenrabe. Jede Sterne-Bewertung über `ns:Rate` legt einen Brief in `ns.outbox` (neuester Stand je

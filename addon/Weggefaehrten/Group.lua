@@ -143,7 +143,9 @@ function ns:ScanGroup()
   if not ns.db then return end
   if not IsInGroup() then
     if ns.session then
+      ns.session.done = true
       ns.lastSession = ns.session
+      ns:Remember(ns.session)
       ns.session = nil
     end
     if ns.restoredSession then
@@ -166,11 +168,14 @@ function ns:ScanGroup()
   if dungeon then s.instance = dungeon end
   if IsInRaid() then s.raid = true end -- im Raid flüstert der Addon nie von selbst
   local logMeetings = ns:Opt("logMeetings") and not IsInRaid()
+  local present = {}
   for _, unit in ipairs(GroupUnits()) do
     local info = ns:UnitInfo(unit)
     local full = info and ns.FullName(info.name, info.realm)
     local key = info and (info.guid or full)
+    if key then present[key] = true end
     if key and not s.members[key] then
+      info.joined = time()
       s.members[key] = info
       s.order[#s.order + 1] = key
       local p = ns:Find(full, info.guid)
@@ -184,6 +189,14 @@ function ns:ScanGroup()
       local known = s.members[key]
       known.level = info.level or known.level
       known.role = info.role or known.role
+      known.left, known.early = nil, nil -- wieder da
+    end
+  end
+  -- Wer fehlt, ist gegangen. „Früh weg“ nur im Dungeon, bevor er geschafft oder verlassen wurde.
+  for key, m in pairs(s.members) do
+    if not present[key] and not m.left then
+      m.left = time()
+      m.early = (s.instance and not s.done and DungeonName() ~= nil) and true or nil
     end
   end
   -- Gruppe vor dem Teleport gebildet: Treffen tragen danach den Dungeon statt der Stadt
@@ -199,21 +212,47 @@ end
 -- Ohne das gilt die Gruppe nach einem /reload als neu: im Dungeon abgegebene Bewertungen (älter als
 -- MERGE_SECONDS) erscheinen dann nicht mehr im Fenster, und es fragt erneut.
 local KEEP_SECONDS = 3 * 3600
+local RECENT_SECONDS = 24 * 3600 -- so lange bleiben Gruppen zum Nachbewerten
+local RECENT_MAX = 6
 
 local function Snapshot(s)
   if not s then return nil end
-  return { id = s.id, instance = s.instance, prompted = s.prompted, members = s.members, order = s.order, raid = s.raid }
+  return { id = s.id, instance = s.instance, prompted = s.prompted, members = s.members, order = s.order, raid = s.raid,
+           done = s.done }
 end
 
-local function Revive(s)
+local function Revive(s, maxAge)
   if type(s) ~= "table" or type(s.members) ~= "table" or type(s.order) ~= "table" then return nil end
-  if time() - (s.id or 0) > KEEP_SECONDS then return nil end
+  if time() - (s.id or 0) > (maxAge or KEEP_SECONDS) then return nil end
   s.meet = {} -- Treffen-Einträge sind Verweise in die Chronik und werden nicht gespeichert
   return s
 end
 
+-- Letzte Gruppen (neueste zuerst), damit „Nicht jetzt“ nichts verliert
+ns.recent = {}
+function ns:Remember(s)
+  if not s or #s.order == 0 then return end
+  for i = #ns.recent, 1, -1 do
+    local r = ns.recent[i]
+    if r == s or r.id == s.id or time() - (r.id or 0) > RECENT_SECONDS then table.remove(ns.recent, i) end
+  end
+  table.insert(ns.recent, 1, s)
+  while #ns.recent > RECENT_MAX do table.remove(ns.recent) end
+end
+
+-- Letzte Gruppen ohne die zu alten
+function ns:RecentGroups()
+  for i = #ns.recent, 1, -1 do
+    if time() - (ns.recent[i].id or 0) > RECENT_SECONDS then table.remove(ns.recent, i) end
+  end
+  return ns.recent
+end
+
 ns:On("PLAYER_LOGOUT", function()
-  if ns.db then ns.db.group = { cur = Snapshot(ns.session), last = Snapshot(ns.lastSession) } end
+  if not ns.db or ns.demo then return end
+  local recent = {}
+  for _, s in ipairs(ns:RecentGroups()) do recent[#recent + 1] = Snapshot(s) end
+  ns.db.group = { cur = Snapshot(ns.session), last = Snapshot(ns.lastSession), recent = recent }
 end)
 
 ns:On("ADDON_LOADED", function(name)
@@ -223,6 +262,10 @@ ns:On("ADDON_LOADED", function(name)
   if type(g) ~= "table" then return end
   ns.restoredSession = Revive(g.cur)
   ns.lastSession = ns.lastSession or Revive(g.last)
+  for i = #(type(g.recent) == "table" and g.recent or {}), 1, -1 do
+    local s = Revive(g.recent[i], RECENT_SECONDS)
+    if s then ns:Remember(s) end
+  end
 end)
 
 -- Beim ersten Scan nach dem Laden: dieselbe Gruppe (mindestens ein Mitspieler wieder da) weiterführen
@@ -243,17 +286,37 @@ end
 -- Nach dem Dungeon fragen ---------------------------------------------------------------------------
 local SessionRating
 
--- Wie viele Mitspieler der Gruppe sind schon bewertet?
+-- Bewertet wird nur, wer lange genug dabei war: MIN_TOGETHER Sekunden oder ein gemeinsam besiegter Boss.
+-- Schon bewertete bleiben immer sichtbar (zum Ändern).
+ns.MIN_TOGETHER = 5 * 60
+function ns:Eligible(m, s)
+  if not m.joined or m.boss then return true end
+  if ((m.left or time()) - m.joined) >= ns.MIN_TOGETHER then return true end
+  local p = ns:Find(ns.FullName(m.name, m.realm), m.guid)
+  return SessionRating(p, s) ~= nil
+end
+
+-- Bewertbare Mitspieler und wie viele davon schon bewertet sind
 local function RatedCount(s)
-  local n = 0
+  local n, total = 0, 0
   for _, key in ipairs(s.order) do
     local info = s.members[key]
-    local p = info and ns:Find(ns.FullName(info.name, info.realm), info.guid)
-    if SessionRating(p, s) then n = n + 1 end
+    if info and ns:Eligible(info, s) then
+      total = total + 1
+      local p = ns:Find(ns.FullName(info.name, info.realm), info.guid)
+      if SessionRating(p, s) then n = n + 1 end
+    end
   end
-  return n
+  return n, total
 end
 ns.RatedCount = RatedCount
+
+-- Gemeinsamer Boss: alle, die gerade dabei sind, zählen als bewertbar
+ns:On("ENCOUNTER_END", function(_, _, _, _, success)
+  local s = ns.session
+  if not s or success ~= 1 then return end
+  for _, m in pairs(s.members) do if not m.left then m.boss = true end end
+end)
 
 local function PromptAfterDungeon()
   if not ns:Opt("afterDungeon") then return end
@@ -261,7 +324,8 @@ local function PromptAfterDungeon()
   if not s or s.prompted or #s.order == 0 then return end
   if InCombatLockdown and InCombatLockdown() then ns.promptAfterCombat = true return end
   s.prompted = true
-  if RatedCount(s) >= #s.order then return end -- alle schon im Dungeon bewertet
+  local rated, total = RatedCount(s)
+  if total == 0 or rated >= total then return end -- niemand lange genug dabei oder alle schon bewertet
   ns:OpenGroupRating(false)
 end
 ns.PromptAfterDungeon = PromptAfterDungeon
@@ -270,10 +334,18 @@ ns:On("GROUP_ROSTER_UPDATE", function() ns:ScanGroup() ns:CheckKick() end)
 ns:On("PLAYER_ENTERING_WORLD", function()
   ns:ScanGroup()
   local inDungeon = DungeonName() ~= nil
-  if ns.wasInDungeon and not inDungeon then C_Timer.After(2, PromptAfterDungeon) end
+  if ns.wasInDungeon and not inDungeon then
+    local s = ns.session or ns.lastSession
+    if s then s.done = true end -- Dungeon verlassen: wer jetzt geht, ist nicht „früh weg“
+    C_Timer.After(2, PromptAfterDungeon)
+  end
   ns.wasInDungeon = inDungeon
 end)
-ns:On("LFG_COMPLETION_REWARD", function() C_Timer.After(4, PromptAfterDungeon) end)
+ns:On("LFG_COMPLETION_REWARD", function()
+  local s = ns.session
+  if s then s.done = true end
+  C_Timer.After(4, PromptAfterDungeon)
+end)
 ns:On("PLAYER_REGEN_ENABLED", function()
   if ns.scanAfterCombat then ns.scanAfterCombat = nil ns:ScanGroup() end
   if ns.promptAfterCombat then ns.promptAfterCombat = nil PromptAfterDungeon() end
@@ -308,10 +380,42 @@ local function Header(p, text, x)
   return h
 end
 
+-- Gruppen zur Auswahl: aktuelle, dann die letzten 24 Stunden
+local function Choices()
+  local out, seen = {}, {}
+  for _, s in ipairs({ ns.session or false, ns.lastSession or false }) do
+    if s and not seen[s.id] then seen[s.id] = true out[#out + 1] = s end
+  end
+  for _, s in ipairs(ns:RecentGroups()) do
+    if not seen[s.id] and #s.order > 0 then seen[s.id] = true out[#out + 1] = s end
+  end
+  return out
+end
+
+local function GroupLabel(s)
+  local rated, total = RatedCount(s)
+  return (s.instance or L["Group"]) .. " · " .. date("%H:%M", s.id) .. "  |cff999999"
+    .. L["%d of %d rated"]:format(rated, total) .. "|r"
+end
+
 local function BuildGroupTab(p)
   win = p
   local C = ns.COLS
   local rowW = p.width - 34
+  p.pick = ns:Dropdown(p, 300, {
+    title = L["Earlier groups (24 h)"],
+    items = function()
+      local out = {}
+      for _, s in ipairs(Choices()) do out[#out + 1] = { id = s.id, text = GroupLabel(s) } end
+      return out
+    end,
+    get = function() return p.sessionRef and p.sessionRef.id end,
+    set = function(id)
+      for _, s in ipairs(Choices()) do if s.id == id then ns:SaveGroupRows() p.chosen = s end end
+      ns:ShowTab("gruppe")
+    end,
+  })
+  p.pick:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, 26)
   Header(p, L["Player"], C.name)
   Header(p, L["before"], C.hist)
   Header(p, L["Lang"], C.lang)
@@ -357,12 +461,18 @@ end
 
 -- Inhalt des Reiters für die aktuelle (oder letzte) Gruppe
 local function FillGroupTab(p)
-  local s = ns.session or ns.lastSession
+  local s = p.chosen or ns.session or ns.lastSession
   p.sessionRef = s
+  p.pick:SetShown(#Choices() > 1)
+  p.pick:Refresh()
   p.greet:SetChecked(ns:Opt("greetWhisper"))
   p.auto:SetChecked(ns:Opt("afterDungeon"))
   local keys = {}
-  if s then for _, key in ipairs(s.order) do if s.members[key] then keys[#keys + 1] = key end end end
+  if s then
+    for _, key in ipairs(s.order) do
+      if s.members[key] and ns:Eligible(s.members[key], s) then keys[#keys + 1] = key end
+    end
+  end
   table.sort(keys, function(x, y)
     local rx, ry = ROLE_RANK[s.members[x].role or ""] or 4, ROLE_RANK[s.members[y].role or ""] or 4
     if rx ~= ry then return rx < ry end
@@ -374,6 +484,7 @@ local function FillGroupTab(p)
     if info then
       shown = shown + 1
       row:Load(info, nil, { session = s })
+      row:SetLeftEarly(info.early)
       row:Show()
     else
       row.info, row.player = nil, nil
@@ -398,6 +509,7 @@ ns:AddTab("gruppe", "Group", BuildGroupTab, FillGroupTab)
 -- manual = true: per /wf gruppe, Rechtsklick auf dich oder Knopf (auch ohne Dungeon)
 function ns:OpenGroupRating(manual)
   if manual then ns:ScanGroup() end
+  if win then win.chosen = nil end
   local s = ns.session or ns.lastSession
   if not s or #s.order == 0 then
     ns:Print(L["No group to rate found."])
