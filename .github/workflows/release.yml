@@ -56,11 +56,15 @@ jobs:
         run: |
           python - <<'EOF'
           import json, os
+          # CF_GAME_VERSIONS: "[12345]" or just "12345"; CurseForge wants a list
+          versions = json.loads(os.environ["CF_GAME_VERSIONS"])
+          if not isinstance(versions, list):
+              versions = [versions]
           meta = {
-              "changelog": open("release-notes.md", encoding="utf-8").read() or "Siehe CHANGELOG.md",
+              "changelog": open("release-notes.md", encoding="utf-8").read() or "See CHANGELOG.md",
               "changelogType": "markdown",
               "displayName": f"Fellow Travelers {os.environ['VERSION']}",
-              "gameVersions": json.loads(os.environ["CF_GAME_VERSIONS"]),
+              "gameVersions": versions,
               "releaseType": "release",
           }
           open("cf-meta.json", "w", encoding="utf-8").write(json.dumps(meta))
