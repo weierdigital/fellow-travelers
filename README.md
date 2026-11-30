@@ -17,7 +17,7 @@ tooltips, in chat, in the group finder and the moment someone joins your group. 
 
 ![Group tab](docs/screenshots/group-tab.png)
 
-Download: CurseForge (link follows after approval) or the
+Download: [CurseForge](https://www.curseforge.com/wow/addons/fellow-travelers) or the
 [latest release](https://github.com/weierdigital/fellow-travelers/releases) here on GitHub.
 
 ## Screenshots
