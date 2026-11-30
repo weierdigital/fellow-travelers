@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1
+
+- Fix: a wipe no longer counts as the end of a dungeon. Releasing your spirit to the graveyard outside used to open
+  the rating window; now nothing pops up during the corpse run.
+- The rating window (if enabled) now comes when the dungeon is completed, when you leave it alive, or when you
+  leave the group.
+- Internal cleanup of unused code.
+
 ## 0.9.0
 
 - **Guild and friends are left out:** guild members, WoW friends and Battle.net friends no longer show up for rating

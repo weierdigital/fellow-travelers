@@ -143,6 +143,9 @@ function ns:ScanGroup()
   if not ns.db then return end
   if not IsInGroup() then
     if ns.session then
+      -- Gruppe nach einem Dungeon verlassen: jetzt ist Zeit zum Bewerten
+      if ns.session.instance and not ns.session.prompted then C_Timer.After(2, function() ns.PromptAfterDungeon() end) end
+      ns.wasInDungeon = nil
       ns.session.done = true
       ns.lastSession = ns.session
       ns:Remember(ns.session)
@@ -342,12 +345,22 @@ local function PromptAfterDungeon()
   if total == 0 or rated >= total then return end -- niemand lange genug dabei oder alle schon bewertet
   ns:OpenGroupRating(false)
 end
+ns.PromptAfterDungeon = PromptAfterDungeon -- auch aus ScanGroup (Gruppe verlassen)
 
 ns:On("GROUP_ROSTER_UPDATE", function() ns:ScanGroup() ns:CheckKick() end)
+-- Ende eines Dungeons: abgeschlossen (LFG_COMPLETION_REWARD), lebend verlassen oder Gruppe verlassen.
+-- Nach einem Wipe landet man tot bzw. als Geist auf dem Friedhof draußen: das ist kein Ende (Leichenlauf),
+-- also kein Fenster und der Dungeon läuft weiter.
+local function DeadOrGhost()
+  local ok, dead = pcall(function() return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") end)
+  return ok and ns.Clean(dead) and true or false
+end
+
 ns:On("PLAYER_ENTERING_WORLD", function()
   ns:ScanGroup()
   local inDungeon = DungeonName() ~= nil
   if ns.wasInDungeon and not inDungeon then
+    if DeadOrGhost() then return end -- Wipe: weiter als „im Dungeon“ merken, nichts fragen
     local s = ns.session or ns.lastSession
     if s then s.done = true end -- Dungeon verlassen: wer jetzt geht, ist nicht „früh weg“
     C_Timer.After(2, PromptAfterDungeon)

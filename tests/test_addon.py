@@ -1360,3 +1360,49 @@ def test_quiet_defaults_and_tips():
     a.run("ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway' }), { stars = 4 }) ns:Rate(ns:Resolve({ name = 'Mia' }), { stars = 3 })")
     assert sum("Tooltip" in m and "Tipp" in m for m in a.printed()) == 1
     assert a.run("return ns:Opt('tellLeader')") is False and a.run("return ns:Opt('greetWhisper')") is False
+
+
+def test_wipe_does_not_open_the_window(addon):
+    # Wipe: tot/Geist auf dem Friedhof draußen ist kein Ende des Dungeons
+    addon.run("ns:SetOpt('afterDungeon', true) _dead = false function UnitIsDeadOrGhost() return _dead end")
+    addon.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Maraudon' }}")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    addon.fire("PLAYER_ENTERING_WORLD")
+    addon.run("_dead = true _instance = { false, 'none', nil }")  # Geist auf dem Friedhof
+    addon.fire("PLAYER_ENTERING_WORLD")
+    addon.run("_runTimers()")
+    assert group_rows(addon) == []
+    # Leichenlauf zurück, weiter spielen, abgeschlossen: jetzt kommt das Fenster
+    addon.run("_dead = false _instance = { true, 'party', 'Maraudon' }")
+    addon.fire("PLAYER_ENTERING_WORLD")
+    addon.fire("LFG_COMPLETION_REWARD")
+    addon.run("_runTimers()")
+    assert {r.info.name for r in group_rows(addon)} == {"Brakk", "Lia"}
+
+
+def test_wipe_then_leaving_alive_or_leaving_group_asks():
+    # nach dem Wipe lebend rausgehen zählt als Ende
+    a = Addon()
+    a.run("ns:SetOpt('afterDungeon', true) _dead = false function UnitIsDeadOrGhost() return _dead end")
+    a.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Maraudon' }}")
+    a.fire("GROUP_ROSTER_UPDATE")
+    a.fire("PLAYER_ENTERING_WORLD")
+    a.run("_dead = true _instance = { false, 'none', nil }")
+    a.fire("PLAYER_ENTERING_WORLD")
+    a.run("_dead = false")
+    a.fire("PLAYER_ENTERING_WORLD")  # wiederbelebt draußen, Ladebildschirm z. B. per Ruhestein
+    a.run("_runTimers()")
+    assert {r.info.name for r in group_rows(a)} == {"Brakk", "Lia"}
+    # Gruppe verlassen, während noch Geist: fragt auch
+    b = Addon()
+    b.run("ns:SetOpt('afterDungeon', true) _dead = false function UnitIsDeadOrGhost() return _dead end")
+    b.run(f"_setGroup({{ {PARTY_A} }}) _instance = {{ true, 'party', 'Maraudon' }}")
+    b.fire("GROUP_ROSTER_UPDATE")
+    b.fire("PLAYER_ENTERING_WORLD")
+    b.run("_dead = true _instance = { false, 'none', nil }")
+    b.fire("PLAYER_ENTERING_WORLD")
+    b.run("_runTimers() _setGroup({})")
+    assert group_rows(b) == []
+    b.fire("GROUP_ROSTER_UPDATE")
+    b.run("_runTimers()")
+    assert {r.info.name for r in group_rows(b)} == {"Brakk"}
