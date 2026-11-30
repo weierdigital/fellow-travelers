@@ -59,7 +59,7 @@ jobs:
           meta = {
               "changelog": open("release-notes.md", encoding="utf-8").read() or "Siehe CHANGELOG.md",
               "changelogType": "markdown",
-              "displayName": f"Weggefährten {os.environ['VERSION']}",
+              "displayName": f"Fellow Travelers {os.environ['VERSION']}",
               "gameVersions": json.loads(os.environ["CF_GAME_VERSIONS"]),
               "releaseType": "release",
           }
