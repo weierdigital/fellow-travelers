@@ -1,18 +1,27 @@
 ## Interface: 16001
 ## Title: Weggefährten
-## Notes: Eigene Sterne-Bewertungen und Chronik deiner Mitspieler, sichtbar im Gruppenfinder
-## Notes-deDE: Eigene Sterne-Bewertungen und Chronik deiner Mitspieler, sichtbar im Gruppenfinder
+## Notes: Rate the players you meet: 1-5 stars, tags and notes, shown in tooltips, chat and the group finder.
+## Notes-deDE: Bewerte deine Mitspieler mit 1-5 Sternen, Markierungen und Notizen. Sichtbar im Tooltip, Chat und Gruppenfinder.
 ## Author: Carsten Weier
-## Version: 0.1.0
+## Version: 0.4.0
+## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: Weggefaehrten_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: Weggefaehrten_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: Weggefaehrten_OnCompartmentLeave
 ## SavedVariables: WeggefaehrtenDB
 ## Category-deDE: Gruppe
 ## Category-enUS: Group
 
 Core.lua
 Tooltip.lua
+Finder.lua
 Editor.lua
+Row.lua
 Menu.lua
 Group.lua
+Gruss.lua
+Wiedersehen.lua
+Social.lua
 Chronik.lua
+Settings.lua

@@ -1,0 +1,331 @@
+-- Weggefährten: die Bewertungszeile. Ein Baustein für das Gruppenfenster und das Rechtsklick-Fenster, damit
+-- beide gleich aussehen und gleich funktionieren. Im Raid eine kompakte Zeile (CompactRow). Sonst zwei Zeilen:
+--   oben:  Name (Klick = Chronik) · Sterne · Stern-Text · Notiz
+--   unten: Vorgeschichte · Markierungen (gute nur passend zur Rolle) · was der Botenrabe tun wird
+local _, ns = ...
+
+ns.ROW_H = 48
+local CHIP_W = 52
+local ROLE_TAG = { TANK = "tank", HEALER = "heal", DAMAGER = "dd" }
+
+local function TagKey(t)
+  local ids = {}
+  for id in pairs(t or {}) do ids[#ids + 1] = id end
+  table.sort(ids)
+  return table.concat(ids, ",")
+end
+
+-- Was war vor dieser Gruppe? Treffen und Bewertungen außerhalb der aktuellen Gruppe/des aktuellen Eintrags.
+function ns:HistoryText(p, s, current)
+  if not p then return "|cff888888neu|r" end
+  local meets, last = 0, nil
+  for _, e in ipairs(p.entries) do
+    if e ~= current and not (s and e.gs == s.id) then
+      if e.kind == "m" then meets = meets + (e.n or 1) end
+      if e.stars then last = e end
+    end
+  end
+  if meets == 0 and not last then return "|cff888888neu|r" end
+  local parts = {}
+  if meets > 0 then parts[#parts + 1] = meets .. "x getroffen" end
+  if last then parts[#parts + 1] = "zuletzt " .. ns.Stars(last.stars, 9) end
+  return "|cff999999" .. table.concat(parts, " · ") .. "|r"
+end
+
+-- Kurze Vorschau, was der Botenrabe nach dem Speichern tut
+function ns:RavenHint(stars, raid)
+  if not stars or stars == 0 then return "" end
+  local whisper = not raid and ns:Opt("greetWhisper") and (stars == 5 or stars == 1 or ns:Opt("greetMid"))
+  local ignore = stars == 1 and ns:Opt("ignoreOneStar")
+  if whisper and ignore then return "|cffff9966flüstern + ignorieren|r" end
+  if ignore then return "|cffff9966ignorieren|r" end
+  if whisper then return stars >= 3 and "|cff66ff99Gruß flüstern|r" or "|cffffcc66höflich flüstern|r" end
+  return ""
+end
+
+-- Welcher Eintrag wird ergänzt? Die Bewertung derselben Gruppe oder von eben (MERGE_SECONDS), sonst ein neuer.
+function ns:CurrentRating(p, s)
+  local e = p and ns:LastRating(p)
+  if e and ((s and e.gs == s.id) or time() - e.t < ns.MERGE_SECONDS) then return e end
+end
+
+local RowMethods = {}
+
+-- Spieler aus einem Raid? Dann flüstert der Botenrabe nicht (auch noch unbekannte Spieler über info)
+function RowMethods:IsRaid()
+  if self.session and self.session.raid then return true end
+  local p = self.player or (self.info and { name = ns.FullName(self.info.name, self.info.realm), guid = self.info.guid })
+  return ns:IsRaidContact(p)
+end
+
+function RowMethods:Refresh()
+  local n = self.stars.value or 0
+  self.label:SetText(n > 0 and ns.StarLabel(n) or "|cff666666noch offen|r")
+  self.hint.text:SetText(ns:RavenHint(n, self:IsRaid()))
+end
+
+function RowMethods:Changed()
+  self:Refresh()
+  if self.opts.onChange then self.opts.onChange(self) end
+end
+
+-- Passende Markierungen: die gute zur Rolle (ohne Rolle alle drei), Nett, dann die schlechten
+-- Lage einstellbar (Profilfenster): chipX/chipY/chipW, hintX/hintY; sonst die Zeile im Gruppenfenster
+function RowMethods:LayoutChips(role)
+  if self.compact then
+    for _, chip in ipairs(self.chips) do chip:Hide() end
+    self.hint:Hide()
+    return
+  end
+  local own = ROLE_TAG[role or ""]
+  local x, y, w = self.chipX or 188, self.chipY or -26, self.chipW or CHIP_W
+  for _, chip in ipairs(self.chips) do
+    local id = chip.tagId
+    local show = not (id == "tank" or id == "heal" or id == "dd") or not own or id == own or self.tags[id]
+    chip:ClearAllPoints()
+    if show then
+      chip:SetPoint("TOPLEFT", self, "TOPLEFT", x, y)
+      x = x + w + 3
+      chip:Show()
+    else
+      chip:Hide()
+    end
+    chip:SetOn(self.tags[id])
+  end
+  local hx = self.hintX or (x + 6)
+  self.hint:ClearAllPoints()
+  self.hint:SetPoint("TOPLEFT", self, "TOPLEFT", hx, self.hintY or (y - 1))
+  self.hint:SetWidth(math.max(60, self.width - hx - 12))
+end
+
+-- Spieler für die Zeile anlegen, falls er noch unbekannt ist (z. B. um nur die Sprache zu setzen)
+function RowMethods:EnsurePlayer()
+  if not self.player and self.info then self.player = ns:Resolve(self.info) end
+  return self.player
+end
+
+function RowMethods:RefreshLang()
+  if self.langBtn then self.langBtn.text:SetText(ns.LANG_BY_ID[ns.Lang(self.player)].short) end
+  if self.OnLang then self:OnLang(ns.Lang(self.player)) end
+end
+
+-- info: aus ns:UnitInfo/Gruppe (oder nil), p: bekannter Spieler (oder nil)
+-- ctx = { session = Gruppe (für Vorgeschichte und Eintragswahl), entry = genau diesen Eintrag bearbeiten }
+function RowMethods:Load(info, p, ctx)
+  ctx = ctx or {}
+  p = p or (info and ns:Find(ns.FullName(info.name, info.realm), info.guid))
+  local e = ctx.entry or ns:CurrentRating(p, ctx.session)
+  self.info, self.player, self.entry, self.session = info, p, ctx.entry, ctx.session
+  local full = (info and ns.FullName(info.name, info.realm)) or (p and p.name)
+  local class = (info and info.class) or (p and p.class)
+  local role = (info and info.role) or (e and e.role)
+  local lvl = (info and info.level) or (e and e.lvl) or (p and p.level)
+  self.role, self.class = role, class
+  self.name:SetText("|c" .. ns.ClassColor(class) .. ns.ShortName(full) .. "|r |cffaaaaaa"
+    .. ((lvl and not self.compact) and ("L" .. lvl) or "") .. ((role and ns.ROLE_TEXT[role]) and (" " .. ns.ROLE_TEXT[role]) or "") .. "|r")
+  self.history:SetText(ns:HistoryText(p, ctx.session, e))
+  self.prevStars = e and e.stars or 0
+  self.prevNote = e and e.note or ""
+  self.tags = {}
+  for id in pairs(e and e.tags or {}) do self.tags[id] = true end
+  self.prevTags = TagKey(self.tags)
+  self.stars:Set(self.prevStars)
+  self.note:SetText(self.prevNote)
+  self.note:ClearFocus()
+  if self.prevNote == "" then self.noteHint:Show() else self.noteHint:Hide() end
+  self:LayoutChips(role)
+  self:RefreshLang()
+  self:Refresh()
+  return e
+end
+
+-- Nur Geändertes speichern. true, wenn etwas gespeichert wurde.
+function RowMethods:Save()
+  if not (self.info or self.player) then return false end
+  local stars = self.stars.value or 0
+  local note = self.note:GetText() or ""
+  local tagKey = TagKey(self.tags)
+  local data = {}
+  if stars ~= self.prevStars then data.stars = stars end
+  if note ~= self.prevNote then data.note = note end
+  if tagKey ~= self.prevTags then
+    data.tags = {}
+    for id in pairs(self.tags) do data.tags[id] = true end
+  end
+  if data.stars == nil and data.note == nil and data.tags == nil then return false end
+  if stars == 0 and self.prevStars == 0 and note == "" and tagKey == "" and self.prevTags == "" then return false end
+  local p = self.player
+  if self.entry and p then
+    ns:UpdateEntry(p, self.entry, data)
+  else
+    if data.stars == nil and stars > 0 then data.stars = stars end -- Botenrabe sieht den aktuellen Stand
+    if self.info then p = ns:RateInfo(self.info, data) else ns:Rate(p, data) end
+  end
+  if not p then return false end
+  self.player = p
+  self.prevStars, self.prevNote, self.prevTags = stars, note, tagKey
+  return true
+end
+
+-- Methoden der Bewertungszeile an einen Frame hängen (auch fürs Profilfenster mit eigenem Aufbau)
+function ns:RowMixin(row, width, opts)
+  for k, fn in pairs(RowMethods) do row[k] = fn end
+  row.opts = opts or {}
+  row.width = width
+  row.tags = {}
+  return row
+end
+
+-- Name: Klick öffnet die Chronik, Hover zeigt, was du über den Spieler weißt
+local function NameButton(row, width, font)
+  row.nameBtn = CreateFrame("Button", nil, row)
+  row.nameBtn:SetSize(width, 18)
+  row.name = row.nameBtn:CreateFontString(nil, "OVERLAY", font)
+  row.name:SetAllPoints()
+  row.name:SetJustifyH("LEFT")
+  row.name:SetWordWrap(false)
+  row.nameBtn:SetScript("OnClick", function()
+    if not row.player then return end
+    row:Save()
+    if row.opts.onName then row.opts.onName(row) end
+    ns:OpenChronik(row.player)
+  end)
+  row.nameBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(row.name:GetText() or "")
+    if row.compact then GameTooltip:AddLine(row.history:GetText() or "", 1, 1, 1) end
+    if row.player and ns.AddTooltipLines then ns:AddTooltipLines(GameTooltip, row.player) end
+    if row.player then GameTooltip:AddLine("Klick: Chronik öffnen", 0.6, 0.6, 0.6) end
+    GameTooltip:Show()
+  end)
+  row.nameBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- Sprache fürs Flüstern: Klick wechselt DE > EN > FR, gilt dauerhaft für den Spieler
+local function LangButton(row)
+  row.langBtn = CreateFrame("Button", nil, row)
+  row.langBtn:SetSize(26, 14)
+  row.langBtn.bg = row.langBtn:CreateTexture(nil, "BACKGROUND")
+  row.langBtn.bg:SetAllPoints()
+  row.langBtn.bg:SetColorTexture(1, 1, 1, 0.08)
+  row.langBtn.text = row.langBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.langBtn.text:SetPoint("CENTER")
+  row.langBtn:SetScript("OnClick", function()
+    local p = row:EnsurePlayer()
+    if not p then return end
+    local cur = ns.Lang(p)
+    for i, l in ipairs(ns.LANGS) do
+      if l.id == cur then ns:SetLang(p, ns.LANGS[i % #ns.LANGS + 1].id) break end
+    end
+    row:RefreshLang()
+    row:Refresh()
+  end)
+  row.langBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Flüstern auf " .. ns.LANG_BY_ID[ns.Lang(row.player)].name)
+    GameTooltip:AddLine("Klick wechselt: Deutsch, Englisch, Französisch. Bleibt für alle Treffen.", 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end)
+  row.langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- parent, width; opts = { onChange(row), onEnter(row), onTab(row), onName(row) }
+function ns:RatingRow(parent, width, opts)
+  local row = ns:RowMixin(CreateFrame("Frame", nil, parent), width, opts)
+  row:SetSize(width, ns.ROW_H)
+  row.bg = row:CreateTexture(nil, "BACKGROUND")
+  row.bg:SetAllPoints()
+  row.bg:SetColorTexture(1, 1, 1, 0.05)
+
+  NameButton(row, 176, "GameFontHighlight")
+  row.nameBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -4)
+  row.history = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  row.history:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -28)
+  row.history:SetWidth(146)
+  row.history:SetJustifyH("LEFT")
+  LangButton(row)
+  row.langBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 154, -27)
+
+  ns:RowWidgets(row, { note = width - 440 })
+  row.stars:SetPoint("TOPLEFT", row, "TOPLEFT", 188, -4)
+  row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 432, -3)
+  return row
+end
+
+-- Kompakte Zeile für den Raid: eine Zeile, Name · Sprache · Sterne · Notiz. Vorgeschichte im Tooltip am Namen,
+-- Markierungen nur im Profilfenster (Rechtsklick > Bewerten).
+ns.COMPACT_H = 22
+function ns:CompactRow(parent, width, opts)
+  local row = ns:RowMixin(CreateFrame("Frame", nil, parent), width, opts)
+  row.compact = true
+  row:SetSize(width, ns.COMPACT_H)
+  row.bg = row:CreateTexture(nil, "BACKGROUND")
+  row.bg:SetAllPoints()
+  row.bg:SetColorTexture(1, 1, 1, 0.05)
+  NameButton(row, 128, "GameFontHighlightSmall")
+  row.nameBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -2)
+  row.history = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  row.history:Hide()
+  LangButton(row)
+  row.langBtn:SetSize(24, 14)
+  row.langBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 134, -4)
+  ns:RowWidgets(row, { star = 14, note = width - 256 })
+  row.stars:SetPoint("TOPLEFT", row, "TOPLEFT", 164, -4)
+  row.label:Hide()
+  row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 252, -1)
+  return row
+end
+
+-- Sterne, Notiz, Markierungen und Botenrabe-Hinweis anlegen (ohne Lage, außer innen).
+-- size = { star = Pixel, note = Breite, chip = Breite }
+function ns:RowWidgets(row, size)
+  row.stars = ns:StarPicker(row, size.star or 18, function() row:Changed() end)
+  row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.label:SetPoint("LEFT", row.stars, "RIGHT", 6, 0)
+  row.label:SetWidth(120)
+  row.label:SetJustifyH("LEFT")
+
+  row.note = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+  row.note:SetSize(size.note or 200, 20)
+  row.note:SetAutoFocus(false)
+  row.note:SetMaxLetters(ns.NOTE_MAX)
+  row.note:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+    if row.opts.onEnter then row.opts.onEnter(row) end
+  end)
+  row.note:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  row.note:SetScript("OnTabPressed", function() if row.opts.onTab then row.opts.onTab(row) end end)
+  row.noteHint = row.note:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  row.noteHint:SetPoint("LEFT", row.note, "LEFT", 2, 0)
+  row.noteHint:SetText(row.opts.noteHint or "Notiz")
+  row.note:SetScript("OnEditFocusGained", function() row.noteHint:Hide() end)
+  row.note:SetScript("OnEditFocusLost", function(self) if (self:GetText() or "") == "" then row.noteHint:Show() end end)
+
+  row.chips = {}
+  for _, tag in ipairs(ns.TAGS) do
+    row.chips[#row.chips + 1] = ns:Chip(row, tag, function(id, on)
+      row.tags[id] = on or nil
+      row:Changed()
+    end, size.chip or CHIP_W)
+  end
+
+  -- Hinweis zum Botenraben; Hover zeigt einen Beispieltext
+  row.hint = CreateFrame("Button", nil, row)
+  row.hint:SetSize(150, 18)
+  row.hint.text = row.hint:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.hint.text:SetAllPoints()
+  row.hint.text:SetJustifyH("LEFT")
+  row.hint:SetScript("OnEnter", function(self)
+    local n = row.stars.value or 0
+    if n == 0 or (row.hint.text:GetText() or "") == "" or not ns.GreetingText or row:IsRaid() then return end
+    local full = (row.info and ns.FullName(row.info.name, row.info.realm)) or (row.player and row.player.name) or "?"
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Zum Beispiel:")
+    GameTooltip:AddLine(ns:GreetingText({ name = full:match("^[^%-]+"), stars = n, role = row.role, class = row.class,
+      tags = row.tags, dungeon = row.session and row.session.instance, ignore = ns:Opt("ignoreOneStar"),
+      lang = ns.Lang(row.player) }), 1, 0.5, 1, true)
+    GameTooltip:AddLine("Geht nach dem Speichern raus, im Dungeon erst nach dem Verlassen.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  row.hint:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end

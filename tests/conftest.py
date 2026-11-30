@@ -30,10 +30,15 @@ function date(fmt, t) return os.date(fmt, t or _now) end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function issecretvalue(v) return _secret[v] == true end
 function geterrorhandler() return function(err) error(err, 0) end end
-function hooksecurefunc(name, fn)
-  local orig = _G[name]
-  _G[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
-  _hooks[name] = true
+function hooksecurefunc(a, b, c)
+  if type(a) == "table" then
+    local orig = a[b]
+    rawset(a, b, function(...) local r = { orig(...) } c(...) return unpack(r) end)
+    return
+  end
+  local orig = _G[a]
+  _G[a] = function(...) local r = { orig(...) } b(...) return unpack(r) end
+  _hooks[a] = true
 end
 function InCombatLockdown() return _inCombat end
 function GetNormalizedRealmName() return "Everlook" end
@@ -63,6 +68,14 @@ function StaticPopup_Show(name, a, b, data) table.insert(_popups, { name = name,
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(_printed, msg) end }
 C_Timer = { After = function(_, fn) table.insert(_timers, fn) end }
 SlashCmdList = {}
+_whispers = {}
+_faction = "Alliance"
+function UnitFactionGroup() return _faction end
+_race = "Dwarf"
+function UnitRace() return "Zwerg", _race end
+_ignored = {}
+C_FriendList = { AddIgnore = function(n) _ignored[n] = true return true end, IsIgnored = function(n) return _ignored[n] == true end }
+function SendChatMessage(msg, kind, lang, target) table.insert(_whispers, { msg = msg, kind = kind, target = target }) end
 SOUNDKIT = { RAID_WARNING = 8959 }
 function PlaySound() end
 
@@ -97,6 +110,10 @@ local methods = {
   IsShown = function(self) return rawget(self, "_shown") end,
   SetShown = function(self, v) rawset(self, "_shown", v and true or false) end,
   GetStringHeight = function() return 100 end,
+  IsVisible = function(self) return rawget(self, "_shown") end,
+  GetParent = function(self) return rawget(self, "_parent") end,
+  GetChildren = function(self) return unpack(rawget(self, "_children") or {}) end,
+  GetRegions = function(self) return unpack(rawget(self, "_regions") or {}) end,
   Click = function(self) local cb = rawget(self, "_OnClick") if cb then cb(self, "LeftButton") end end,
 }
 StubMeta = {
@@ -105,7 +122,13 @@ StubMeta = {
     if type(k) == "string" and k:match("^Create") then return function() return NewStub() end end
     -- wie in WoW: eigene Felder (klein geschrieben) sind nil, bis man sie setzt;
     -- Methoden und Template-Kinder (groß geschrieben) gibt es immer
-    if type(k) ~= "string" or not k:match("^%u") then return nil end
+    if type(k) ~= "string" then return nil end
+    local isMethod = false
+    for _, pre in ipairs({ "Set", "Get", "Is", "Enable", "Disable", "Register", "Unregister", "Clear", "Start",
+                           "Stop", "Hook", "Add", "Play", "Raise", "Lower", "Num", "Has", "Can" }) do
+      if k:sub(1, #pre) == pre then isMethod = true break end
+    end
+    if not isMethod then return nil end
     local child = NewStub()
     rawset(t, k, child)
     return child
@@ -115,7 +138,6 @@ StubMeta = {
 _registered = {}
 function CreateFrame() return NewStub() end
 UIParent = NewStub()
-GameTooltip = NewStub()
 RaidWarningFrame = NewStub()
 
 -- Tooltip-Attrappe, die Zeilen sammelt
@@ -123,10 +145,17 @@ function _NewTooltip(unit)
   local tt = { lines = {}, unit = unit }
   function tt:AddLine(t) table.insert(self.lines, t) end
   function tt:AddDoubleLine(a, b) table.insert(self.lines, a .. " | " .. b) end
+  function tt:SetText(t) self.lines = { t } end
+  function tt:ClearLines() self.lines = {} end
+  function tt:NumLines() return #self.lines end
+  function tt:SetOwner(o) self.owner = o self.lines = {} end
+  function tt:GetOwner() return self.owner end
   function tt:Show() self.shown = true end
+  function tt:Hide() self.shown = false end
   function tt:GetUnit() return nil, self.unit end
   return tt
 end
+GameTooltip = _NewTooltip()
 
 Enum = { TooltipDataType = { Unit = 2 } }
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) table.insert(_tooltipCalls, fn) end }
@@ -151,6 +180,10 @@ function _NewMenu()
   return m
 end
 
+-- Chat-Filter
+_chatFilters = {}
+function ChatFrame_AddMessageEventFilter(event, fn) _chatFilters[event] = fn end
+
 -- Gruppenfinder-Attrappen
 _lfgResults = {}
 _applicants = {}
@@ -158,8 +191,35 @@ C_LFGList = {
   GetSearchResultInfo = function(id) return _lfgResults[id] end,
   GetApplicantMemberInfo = function(appID, idx) local a = _applicants[appID] return a and a[idx] end,
 }
-function LFGListUtil_SetSearchEntryTooltip(tt, resultID) end
-function LFGListApplicationViewer_UpdateApplicantMember(member, appID, idx) end
+
+-- Classic-Gruppenfinder wie bei WoW: Forever: LFGBrowseFrame > ScrollBox > Einträge (resultID am Frame
+-- oder in den Listendaten). Aufbau nur auf Abruf, damit andere Tests ohne Gruppenfinder laufen.
+function _BuildBrowse(entries)
+  local root = CreateFrame()
+  LFGBrowseFrame = root
+  local box = CreateFrame()
+  box._parent = root
+  root._children = { box }
+  box.GetDataProvider = function() return {} end
+  local frames = {}
+  for i, e in ipairs(entries) do
+    local f = CreateFrame()
+    f._parent = box
+    local fs = CreateFrame()
+    fs.GetObjectType = function() return "FontString" end
+    fs:SetText(e.text)
+    if e.viaData then
+      f.GetElementData = function() return { resultID = e.id } end
+      f._regions = { fs }
+    else
+      f.resultID = e.id
+      f.Name = fs
+    end
+    frames[i] = f
+  end
+  box.ForEachFrame = function(_, fn) for _, f in ipairs(frames) do fn(f) end end
+  return frames
+end
 
 -- Ereignisse an alle registrierten Handler
 function _fire(ev, ...)
@@ -176,8 +236,8 @@ function _setGroup(units, raid)
   _group.inGroup = #units > 0
   _group.raid = raid or false
   _group.members = units
-  for i = 1, 4 do _units["party" .. i] = nil end
-  for i, u in ipairs(units) do _units["party" .. i] = u end
+  for i = 1, 40 do _units["party" .. i] = nil _units["raid" .. i] = nil end
+  for i, u in ipairs(units) do _units[(raid and "raid" or "party") .. i] = u end
 end
 """
 
@@ -190,8 +250,14 @@ class Addon:
         if saved:
             self.lua.execute(saved)
         self.ns = self.lua.table()
+        # Jede Datei läuft in einer Umgebung, die Schreibzugriffe auf globale Variablen mitschreibt
+        # (_globalWrites). So fällt auf, wenn das Addon Blizzards Globals überschreibt (Taint).
         loader = self.lua.eval(
-            "function(src, name, ns) local f = assert(loadstring(src, name)); return f('Weggefaehrten', ns) end"
+            "function(src, name, ns) "
+            "  _globalWrites = _globalWrites or {} "
+            "  local env = setmetatable({}, { __index = _G, __newindex = function(_, k, v) "
+            "    _globalWrites[k] = true rawset(_G, k, v) end }) "
+            "  local f = assert(loadstring(src, name)) setfenv(f, env) return f('Weggefaehrten', ns) end"
         )
         for name in toc_files():
             loader((ADDON_DIR / name).read_text(encoding="utf-8"), "@" + name, self.ns)

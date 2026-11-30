@@ -8,7 +8,7 @@ ns.Date = Date
 function ns:AddTooltipLines(tt, p, label)
   if not (tt and p) then return false end
   local s = ns:Summary(p)
-  if s.ratings == 0 and s.meetings == 0 and not s.tags and not s.note then return false end
+  if s.ratings == 0 and s.meetings == 0 and not s.tags and not s.note and not p.lang then return false end
   tt:AddLine(" ")
   local head = "|cff66ccffWeggefährten|r" .. (label and (" |cffaaaaaa" .. label .. "|r") or "")
   if s.stars then
@@ -28,6 +28,7 @@ function ns:AddTooltipLines(tt, p, label)
   local last = p.entries[#p.entries]
   if last then hist[#hist + 1] = "zuletzt " .. Date(last.t) .. (last.zone and (", " .. last.zone) or "") end
   if p.old and #p.old > 0 then hist[#hist + 1] = "früher: " .. ns.ShortName(p.old[#p.old]) end
+  if p.lang then hist[#hist + 1] = "spricht " .. ns.LANG_BY_ID[ns.Lang(p)].name end
   if #hist > 0 then tt:AddLine(table.concat(hist, " · "), 0.6, 0.6, 0.6, true) end
   return true
 end
@@ -54,67 +55,3 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataTy
   end)
 end
 
--- Gruppenfinder -------------------------------------------------------------------------------------
-local function LeaderOf(resultID)
-  if not (C_LFGList and C_LFGList.GetSearchResultInfo) then return nil end
-  local ok, info = pcall(C_LFGList.GetSearchResultInfo, resultID)
-  return ok and info and ns.Clean(info.leaderName) or nil
-end
-
-local function ApplicantName(applicantID, memberIdx)
-  if not (C_LFGList and C_LFGList.GetApplicantMemberInfo) then return nil end
-  local ok, name = pcall(C_LFGList.GetApplicantMemberInfo, applicantID, memberIdx)
-  return ok and ns.Clean(name) or nil
-end
-
--- Sterne hinter einen Namen in den Listen setzen (nur wenn bewertet)
-local function Decorate(fontString, fullOrName)
-  if not (fontString and fontString.GetText and fullOrName) then return end
-  local full = ns.FullName(fullOrName)
-  local p = full and ns:Find(full)
-  local s = p and ns:Summary(p)
-  if not (s and s.stars) then return end
-  local text = fontString:GetText()
-  if not text or ns.Secret(text) or text:find("UI%-RaidTargetingIcon_1") then return end
-  fontString:SetText(text .. " " .. ns.Stars(s.stars, 10))
-end
-
-local LFG_HOOKS = {
-  LFGListUtil_SetSearchEntryTooltip = function(tt, resultID)
-    local leader = LeaderOf(resultID)
-    if leader then ns:AddTooltipForName(tt, leader, "Leiter " .. ns.ShortName(ns.FullName(leader))) end
-  end,
-  LFGListSearchEntry_Update = function(entry)
-    local leader = entry and LeaderOf(entry.resultID)
-    if leader then Decorate(entry.Name, leader) end
-  end,
-  LFGListApplicantMember_OnEnter = function(member)
-    local parent = member:GetParent()
-    local name = parent and ApplicantName(parent.applicantID, member.memberIdx)
-    if name then ns:AddTooltipForName(GameTooltip, name) end
-  end,
-  LFGListApplicationViewer_UpdateApplicantMember = function(member, applicantID, memberIdx)
-    local name = ApplicantName(applicantID, memberIdx)
-    if name then Decorate(member.Name, name) end
-  end,
-}
-ns.lfgHooked = {}
-
-local function HookLFG()
-  for fname, fn in pairs(LFG_HOOKS) do
-    if not ns.lfgHooked[fname] and type(_G[fname]) == "function" then
-      hooksecurefunc(fname, function(...)
-        local ok, err = pcall(fn, ...)
-        if not ok and ns.debug then ns:Print(err) end
-      end)
-      ns.lfgHooked[fname] = true
-    end
-  end
-end
-
--- Der Gruppenfinder lädt je nach Client erst bei Bedarf
-HookLFG()
-ns:On("ADDON_LOADED", function(name)
-  if name == "Blizzard_GroupFinder" or name == "Blizzard_LookingForGroupUI" or name == "Blizzard_LFGList" then HookLFG() end
-end)
-ns:On("PLAYER_LOGIN", HookLFG)

@@ -8,12 +8,46 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
 
 - `addon/Weggefaehrten/` liegt per Junction in `_forever_\Interface\AddOns\Weggefaehrten`. Ladereihenfolge = TOC.
   - `Core.lua`: Namespace, Events (`ns:On`), DB `WeggefaehrtenDB`, Identität (`ns:Resolve`/`ns:Find`), Chronik (`ns:Rate`, `ns:AddMeeting`, `ns:Summary`), Slash `/wf`.
-  - `Tooltip.lua`: Unit-Tooltip und Gruppenfinder (Leiter-Tooltip, Sterne hinter Namen in Liste/Bewerbern).
-  - `Editor.lua`: kleines Bewertungsfenster (Sterne/Markierungen speichern sofort, Notiz mit Enter, Position gemerkt)
-    und gemeinsame Bausteine (`ns:Window`, `ns:StarPicker`, `ns:Check`, `ns:Button`).
-  - `Menu.lua`: Rechtsklick-Menü (`Menu.ModifyMenu`, `MENU_UNIT_*`): nur ein Knopf „Bewerten“, kein Untermenü.
-  - `Group.lua`: Gruppe beobachten (Treffen, Beitrittswarnung), Fenster „Gruppe bewerten“ nach dem Dungeon.
-  - `Chronik.lua`: Chronik-Fenster mit Suche, Zeitleiste, Optionen.
+  - `Tooltip.lua`: Zeilen im Spieler-Tooltip (`ns:AddTooltipLines`).
+  - `Finder.lua`: Gruppenfinder. **Forever nutzt den Classic-Gruppenfinder** (`LFGParentFrame`/`LFGBrowseFrame`,
+    keine Bewerbungen), nicht Retails `LFGListFrame`. Anbindung bewusst ohne Blizzard-Funktionsnamen: Einträge sind
+    Frames im Finder mit `resultID` (Feld oder Listendaten), Name über `C_LFGList.GetSearchResultInfo().leaderName`;
+    Tooltip über `Show`-Hook, Sterne in der Liste per Abfrage alle 0,4 s, solange der Finder offen ist.
+    `/wf diag` schreibt den echten Aufbau nach `WeggefaehrtenDB.diag` (nach `/reload` lesbar).
+  - `Editor.lua`: gemeinsame Bausteine (`ns:Window`, `ns:StarPicker`, `ns:Check`, `ns:Button`, `ns:Chip`) und das
+    Profilfenster (Rechtsklick, Chronik; `PortraitFrameTemplate`): Porträt/Klasse, Bewertung (Logik von `Row.lua` per
+    `ns:RowMixin`/`ns:RowWidgets`), Sprache, Verlauf aller Einträge. Sterne/Markierungen/Sprache speichern sofort,
+    Notiz mit Enter, Position gemerkt.
+  - `Row.lua`: die Bewertungszeile (`ns:RatingRow`, `row:Load`/`row:Save`), gleich im Gruppen- und Rechtsklick-Fenster:
+    Name (Klick = Chronik), Vorgeschichte, Sterne, Notiz, Markierungen (gute nur passend zur Rolle), Botenrabe-Hinweis.
+    Speichert nur Geändertes; mit `entry` wird genau dieser Chronik-Eintrag bearbeitet. Knopf DE/EN/FR wechselt die
+    Sprache des Spielers.
+  - `Menu.lua`: Rechtsklick-Menü (`Menu.ModifyMenu`, `MENU_UNIT_*`): nur ein Knopf „Bewerten“, kein Untermenü. Auf dich selbst (`MENU_UNIT_SELF` oder eigene Gruppeneinheit): „Gruppe/Raid bewerten“.
+  - `Group.lua`: Gruppe beobachten (Treffen, Beitrittswarnung), Fenster „Gruppe bewerten“ nach dem Dungeon. Ab 6 Leuten kompakte Zeilen (`ns:CompactRow`) in zwei Spalten, nach Rolle sortiert. Raid (`s.raid`, `ns:IsRaidContact`): der Addon flüstert nie von selbst.
+    Alles in einem Fenster: je Spieler eine Bewertungszeile, gespeichert mit „Speichern“. Höhe passt sich der
+    Gruppengröße an; Tab springt zur nächsten Notiz.
+    Die Gruppe (`ns.session`) übersteht `/reload`: bei `PLAYER_LOGOUT` nach `db.group`, beim Laden zurück, wenn ein
+    Mitspieler wieder da ist (max. 3 h). Nach dem Dungeon fragt es nur, wenn noch jemand unbewertet ist.
+  - `Gruss.lua`: Botenrabe. Jede Sterne-Bewertung über `ns:Rate` legt einen Brief in `ns.outbox` (neuester Stand je
+    Spieler); geflüstert wird beim Schließen des Editors/„Speichern“ im Gruppenfenster (spätestens nach 20 s), in einer
+    Instanz erst nach dem Verlassen, im Kampf danach. Standard nur bei 5 und 1 Stern (`greetMid` für 2-4).
+    Texte kurz und locker im Chat-Ton, 3-5 positiv, 1-2 höflich ohne Wertung der Person und ohne Sterne zu nennen
+    (nichts Meldbares). Nur über Person und Spiel reden, nie über den Run-Verlauf („kein Tod“, „lief smooth“):
+    das Addon weiß nicht, ob gewiped wurde. Einmal pro Gruppe bzw. 30 min (`p.greet`). `ignoreOneStar`: 1 Stern danach ignorieren.
+    `/wf gruss` zeigt Beispiele nur lokal, `/wf gruss leeren` verwirft wartende Briefe.
+    **Sprache:** `p.lang` (`en`/`fr`, nil = Deutsch, `ns.LANGS`, `ns.Lang`, `ns:SetLang`) gilt dauerhaft je Spieler;
+    alle Texte stehen je Sprache in `ns.GREET_TEXTS` (auch `REUNION` für Wiedersehen). Neue Sprache: Tabelle dort und
+    Eintrag in `ns.LANGS`. Dungeonnamen nur im deutschen Text. Spieler mit Sprache fallen nie beim Aufräumen weg.
+  - `Wiedersehen.lua`: Gruppen-Check (eine Zeile kurz nach dem Bilden einer Gruppe, `/wf check`) und Wiedersehen
+    (Meldung bei 4-5 Sternen, bei 5 Sternen Flüstern höchstens alle 6 h, nie im Kampf). Startaufstellung (erste 5 s)
+    meldet nur der Check.
+  - `Social.lua`: Sterne im Chat (Nachrichtenfilter), Meldung bei Gruppeneinladungen, Selbsttest `/wf test`.
+  - `Chronik.lua`: Chronik-Fenster mit Suche, Filter-Reitern (Bewertet, Lieblinge, Gemieden, Zuletzt), Zeitleiste
+    (Einträge einzeln bearbeiten/löschen), Knopf „Einstellungen“.
+  - `Settings.lua`: Einstellungen im Spielmenü (Settings-API, Canvas), sonst eigenes Fenster. Neue Optionen dort in
+    `SECTIONS` eintragen, Standardwert in `ns.DEFAULTS`.
+- **Datenpflege:** Treffen am selben Tag im selben Dungeon werden gebündelt (`n`); unbewertete Spieler ohne
+  Kontakt seit `pruneDays` (Standard 90) fallen beim Laden weg. Bewertete bleiben immer.
 
 ## Regeln
 
@@ -22,10 +56,20 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
   anderer GUID = anderer Spieler. Die Indizes werden beim Laden gebaut, nie gespeichert.
 - **Chronik statt Überschreiben:** jede Bewertung ist ein Eintrag. Nur innerhalb von 30 Minuten oder derselben
   Gruppe wird der letzte Eintrag ergänzt.
+- **Kein Taint:** Blizzard-Globals nie neu zuweisen (auch nicht `X = X or {}`), nur eigene Schlüssel eintragen
+  (`StaticPopupDialogs.WEGGEFAEHRTEN_*`). Der Test `test_never_overwrites_blizzard_globals` erlaubt nur eigene Namen.
+  Geblockte Aktionen landen in `WeggefaehrtenDB.blocked` und im Selbsttest.
 - **Geheime Werte (12.x):** Namen, GUIDs, Level vor Vergleich/Speichern mit `ns.Secret`/`ns.Clean` prüfen.
 - **WoW-Schrift:** keine Zeichen →, ≈, ★, … in Texten; Sterne sind Texturen (`ns.Stars`).
 - Texte auf Deutsch, einfach.
 - SavedVariables nie schreiben, solange WoW läuft.
+
+## Veröffentlichen
+
+- Version in der TOC und Abschnitt in `CHANGELOG.md` erhöhen, Tag `v<Version>` pushen: `release.yml` testet, baut
+  `dist/Weggefaehrten-<Version>.zip` (`tools/build.py`, prüft auch TOC gegen Dateien), GitHub-Release, optional
+  CurseForge-Upload (`CF_API_TOKEN`, `CF_PROJECT_ID`, `CF_GAME_VERSIONS`). Neue Lua-Datei immer in die TOC.
+- `README.md` ist zugleich die Projektbeschreibung für CurseForge.
 
 ## Testen
 

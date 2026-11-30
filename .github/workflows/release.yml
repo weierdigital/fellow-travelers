@@ -1,0 +1,72 @@
+# Release: Tag „v0.3.0“ pushen (muss zur ## Version in der TOC passen).
+# Baut das Zip, legt ein GitHub-Release an und lädt optional zu CurseForge hoch.
+#
+# CurseForge (optional, erst nach dem ersten Hand-Upload und Freigabe des Projekts):
+#   Secret   CF_API_TOKEN       https://legacy.curseforge.com/account/api-tokens
+#   Variable CF_PROJECT_ID      Projekt-ID (rechts auf der Projektseite)
+#   Variable CF_GAME_VERSIONS   JSON-Liste der Spielversions-IDs, z. B. [12345]
+#                               (IDs: https://wow.curseforge.com/api/game/versions?token=...)
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q tests
+
+      - name: Version prüfen und Zip bauen
+        id: build
+        run: |
+          ZIP=$(python tools/build.py)
+          VERSION=$(basename "$ZIP" .zip | sed 's/^Weggefaehrten-//')
+          if [ "v$VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} passt nicht zur TOC-Version $VERSION" >&2; exit 1
+          fi
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Changelog-Abschnitt dieser Version (zwischen „## <Version>“ und der nächsten „## “-Zeile)
+          awk -v v="$VERSION" '$0 ~ "^## " v {f=1; next} /^## /{f=0} f' CHANGELOG.md > release-notes.md
+
+      - name: GitHub-Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.build.outputs.zip }}
+          body_path: release-notes.md
+
+      - name: CurseForge-Upload
+        if: ${{ vars.CF_PROJECT_ID != '' }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
+          ZIP: ${{ steps.build.outputs.zip }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          python - <<'EOF'
+          import json, os
+          meta = {
+              "changelog": open("release-notes.md", encoding="utf-8").read() or "Siehe CHANGELOG.md",
+              "changelogType": "markdown",
+              "displayName": f"Weggefährten {os.environ['VERSION']}",
+              "gameVersions": json.loads(os.environ["CF_GAME_VERSIONS"]),
+              "releaseType": "release",
+          }
+          open("cf-meta.json", "w", encoding="utf-8").write(json.dumps(meta))
+          EOF
+          curl --fail-with-body -sS \
+            -H "X-Api-Token: $CF_API_TOKEN" \
+            -F "metadata=<cf-meta.json" \
+            -F "file=@$ZIP" \
+            "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"

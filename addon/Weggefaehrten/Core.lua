@@ -2,6 +2,7 @@
 --
 -- Datenmodell (WeggefaehrtenDB, account-weit):
 --   players[id] = { id, name = "Name-Realm", guid, class, level, old = { frühere Namen }, last = Zeit,
+--                   lang = "en" | "fr" (Sprache fürs Flüstern, nil = Deutsch),
 --                   entries = { { t, kind = "r" (Bewertung) | "m" (getroffen), stars, tags = {id=true},
 --                                 note, lvl, role, zone, me, myLvl } } }
 -- Die Indizes byGuid/byName werden beim Laden aus players gebaut und nie gespeichert.
@@ -28,11 +29,39 @@ ns.STAR_TEXT = { "Nie wieder", "Schlecht", "Durchschnitt", "Gut", "Sehr gut, ger
 ns.STAR_COLOR = { "ff4040", "ff9933", "ffff66", "99ff66", "33ff99" }
 ns.ROLE_TEXT = { TANK = "Tank", HEALER = "Heiler", DAMAGER = "Schaden" }
 
+-- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = Deutsch)
+ns.LANGS = {
+  { id = "de", short = "DE", text = "Deutsch",     name = "Deutsch" },
+  { id = "en", short = "EN", text = "English",     name = "Englisch" },
+  { id = "fr", short = "FR", text = "Français",    name = "Französisch" },
+}
+ns.LANG_BY_ID = {}
+for _, l in ipairs(ns.LANGS) do ns.LANG_BY_ID[l.id] = l end
+
+function ns.Lang(p)
+  local id = p and p.lang
+  return ns.LANG_BY_ID[id or ""] and id or "de"
+end
+
+function ns:SetLang(p, id)
+  if not (p and ns.LANG_BY_ID[id]) then return end
+  p.lang = id ~= "de" and id or nil
+  if ns.OnChanged then ns:OnChanged(p) end
+end
+
 ns.DEFAULTS = {
   warnJoin = true,      -- Chat-Warnung, wenn ein schlecht bewerteter Spieler in die Gruppe kommt
   warnBelow = 2,        -- bis zu wie vielen Sternen gewarnt wird
   afterDungeon = true,  -- nach dem Dungeon das Bewertungsfenster zeigen
   logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
+  chatStars = true,
+  greetWhisper = true,  -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua)
+  greetMid = false,     -- auch bei 2-4 Sternen flüstern (sonst nur 5 und 1)
+  ignoreOneStar = true, -- 1 Stern: nach dem Brief auf die Ignorierliste setzen
+  groupCheck = true,    -- beim Bilden einer Gruppe eine Zeile: wen kennst du hier? (Wiedersehen.lua)
+  reunionNotice = true, -- grüne Meldung, wenn jemand mit 4-5 Sternen dazukommt
+  reunionWhisper = true, -- bei 5 Sternen kurz „wieder zusammen!“ flüstern     -- Sterne vor Chatnachrichten bewerteter Spieler
+  pruneDays = 90,       -- unbewertete Spieler ohne Kontakt nach so vielen Tagen entfernen (0 = nie)
 }
 
 ns.byGuid, ns.byName = {}, {}
@@ -162,6 +191,7 @@ end
 ns:On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
   ns:InitDB()
+  ns:Prune()
 end)
 
 -- Spieler finden, ohne etwas anzulegen
@@ -257,6 +287,12 @@ function ns:SessionOf(p)
   end
 end
 
+-- Kennst du p aus einem Raid? Dann flüstert der Addon nie von selbst (kein Gruß, kein Wiedersehen).
+function ns:IsRaidContact(p)
+  local s = p and ns:SessionOf(p)
+  return (s and s.raid) and true or false
+end
+
 function ns:LastRating(p)
   for i = #p.entries, 1, -1 do
     if p.entries[i].kind == "r" then return p.entries[i] end
@@ -278,6 +314,15 @@ function ns:Rate(p, data)
     if sess and sess.instance then e.zone = sess.instance end
     table.insert(p.entries, e)
   end
+  ns:ApplyRating(p, e, data)
+  p.last = now
+  if ns.OnChanged then ns:OnChanged(p) end
+  if data.stars and data.stars > 0 and ns.QueueGreeting then ns:QueueGreeting(p, e) end
+  return e
+end
+
+-- Werte in einen Bewertungseintrag schreiben; ein ganz leerer Eintrag fliegt aus der Chronik
+function ns:ApplyRating(p, e, data)
   if data.stars ~= nil then e.stars = (data.stars > 0) and data.stars or nil end
   if data.tags ~= nil then
     e.tags = next(data.tags) and data.tags or nil
@@ -293,24 +338,86 @@ function ns:Rate(p, data)
   end
   e.lvl = data.level or e.lvl or p.level
   e.role = data.role or e.role
-  if not (e.stars or e.tags or e.note) then -- alles zurückgenommen: kein leerer Eintrag in der Chronik
+  if not (e.stars or e.tags or e.note) then
     for i = #p.entries, 1, -1 do
       if p.entries[i] == e then table.remove(p.entries, i) break end
     end
+    return false
   end
+  return true
+end
+
+-- Einen bestimmten (auch älteren) Eintrag ändern, z. B. nach einem Fehlklick. Datum und Kontext bleiben.
+function ns:UpdateEntry(p, e, data)
+  e.kind = "r"
+  ns:ApplyRating(p, e, data)
+  if ns.OnChanged then ns:OnChanged(p) end
+  return e
+end
+
+-- Treffen: am selben Tag im selben Dungeon zählt nur ein Eintrag hoch (Feld n), statt viele anzulegen.
+-- dungeon = Name, wenn das Treffen in einem Dungeon ist (nur dann wird zusammengefasst).
+local function SameDay(a, b) return date("%Y%m%d", a) == date("%Y%m%d", b) end
+
+local function MergeMeeting(p, e)
+  local prev
+  for i = #p.entries, 1, -1 do
+    local x = p.entries[i]
+    if x ~= e and x.kind == "m" then prev = x break end
+  end
+  if not (prev and e.zone and prev.zone == e.zone and SameDay(prev.t, e.t)) then return e end
+  prev.n = (prev.n or 1) + (e.n or 1)
+  prev.t = math.max(prev.t, e.t)
+  prev.lvl = e.lvl or prev.lvl
+  prev.myLvl = e.myLvl or prev.myLvl
+  prev.gs = e.gs or prev.gs
+  for i = #p.entries, 1, -1 do
+    if p.entries[i] == e then table.remove(p.entries, i) break end
+  end
+  return prev
+end
+
+function ns:AddMeeting(p, info, dungeon)
+  local ctx = ns:Context()
+  local now = time()
+  local e = { t = now, kind = "m", lvl = info.level, role = info.role, zone = dungeon or ctx.zone,
+              me = ctx.me, myLvl = ctx.myLvl, gs = ns.session and ns.session.id }
+  table.insert(p.entries, e)
+  if dungeon then e = MergeMeeting(p, e) end
   p.last = now
   if ns.OnChanged then ns:OnChanged(p) end
   return e
 end
 
-function ns:AddMeeting(p, info, zone)
-  local ctx = ns:Context()
-  local e = { t = time(), kind = "m", lvl = info.level, role = info.role, zone = zone or ctx.zone,
-              me = ctx.me, myLvl = ctx.myLvl, gs = ns.session and ns.session.id }
-  table.insert(p.entries, e)
-  p.last = e.t
-  if ns.OnChanged then ns:OnChanged(p) end
-  return e
+-- Gruppe in der Stadt gebildet, dann in den Dungeon: Ort nachtragen und ggf. mit dem Treffen von heute bündeln
+function ns:SetMeetingDungeon(p, e, dungeon)
+  if e.zone == dungeon then return e end
+  e.zone = dungeon
+  return MergeMeeting(p, e)
+end
+
+-- Hat der Spieler etwas, das du selbst eingetragen hast (Sterne, Markierung, Notiz)?
+function ns:IsRated(p)
+  for _, e in ipairs(p.entries) do
+    if e.kind == "r" then return true end
+  end
+  return false
+end
+
+-- Unbewertete Spieler ohne Kontakt seit `days` Tagen entfernen. Bewertete und solche mit Sprache bleiben immer.
+function ns:Prune(days)
+  days = days or ns:Opt("pruneDays")
+  if not days or days <= 0 then return 0 end
+  local limit = time() - days * 86400
+  local n = 0
+  for id, p in pairs(ns.db.players) do
+    if not ns:IsRated(p) and not p.lang and (p.last or 0) < limit then
+      ns.db.players[id] = nil
+      n = n + 1
+    end
+  end
+  if n > 0 then ns:RebuildIndex() end
+  return n
 end
 
 -- Zusammenfassung für Tooltip und Liste
@@ -318,7 +425,7 @@ function ns:Summary(p)
   local s = { ratings = 0, meetings = 0, sum = 0 }
   for _, e in ipairs(p.entries) do
     if e.kind == "m" then
-      s.meetings = s.meetings + 1
+      s.meetings = s.meetings + (e.n or 1)
     elseif e.stars then
       s.ratings = s.ratings + 1
       s.sum = s.sum + e.stars
@@ -376,14 +483,42 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
   local cmd = msg:lower()
   if cmd == "gruppe" then
     ns:OpenGroupRating(true)
+  elseif cmd:match("^gru") then
+    ns:PreviewGreetings(cmd:match("^%S+%s+(.+)$"))
+  elseif cmd == "check" then
+    ns:GroupCheck(nil, true)
+  elseif cmd == "optionen" or cmd == "einstellungen" or cmd == "config" then
+    ns:OpenSettings()
+  elseif cmd == "test" then
+    ns:SelfTest()
+  elseif cmd == "diag" then
+    ns:Diagnose()
+  elseif cmd == "debug" then
+    ns.debug = not ns.debug
+    ns:Print("Fehlermeldungen der Anbindungen " .. (ns.debug and "an" or "aus") .. ".")
   elseif cmd == "hilfe" or cmd == "help" then
-    ns:Print("/wf  Chronik öffnen · /wf <Name>  Spieler suchen · /wf gruppe  aktuelle Gruppe bewerten")
+    ns:Print("/wf  Chronik öffnen · /wf <Name>  Spieler suchen · /wf gruppe  aktuelle Gruppe bewerten · /wf check  wen kennst du hier? · /wf optionen · /wf gruss  Briefe ansehen · /wf test  Selbsttest · /wf diag  Gruppenfinder untersuchen")
     ns:Print("Rechtsklick auf ein Spielerporträt > Weggefährten: Sterne, Markierungen, Notiz.")
   else
     ns:OpenChronik(nil, msg ~= "" and msg or nil)
   end
 end
 
-function Weggefaehrten_OnCompartmentClick()
-  ns:ToggleChronik()
+-- Addon-Knopf an der Minikarte (Addon-Fach): Linksklick Chronik, Rechtsklick Einstellungen
+function Weggefaehrten_OnCompartmentClick(_, button)
+  if button == "RightButton" then ns:OpenSettings() else ns:ToggleChronik() end
+end
+
+function Weggefaehrten_OnCompartmentEnter(_, frame)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
+  GameTooltip:SetText("Weggefährten")
+  GameTooltip:AddLine("Linksklick: Chronik", 1, 1, 1)
+  GameTooltip:AddLine("Rechtsklick: Einstellungen", 1, 1, 1)
+  if ns.session then GameTooltip:AddLine("/wf gruppe: aktuelle Gruppe bewerten", 0.7, 0.7, 0.7) end
+  GameTooltip:Show()
+end
+
+function Weggefaehrten_OnCompartmentLeave()
+  if GameTooltip then GameTooltip:Hide() end
 end
