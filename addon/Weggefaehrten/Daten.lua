@@ -182,16 +182,16 @@ function ns:OpenImport()
   f.edit:SetFocus()
 end
 
--- Beispieldaten ---------------------------------------------------------------------------------------
+-- Beispieldaten (Forever: Level bis 60, Dungeons passend zu Level 48-52) ------------------------------
 local DEMO = {
-  { name = "Brakka", class = "WARRIOR", role = "TANK", level = 80, stars = 5, tags = { tank = true, nett = true },
+  { name = "Brakka", class = "WARRIOR", role = "TANK", level = 52, stars = 5, tags = { tank = true, nett = true },
     note = "Calm pulls, explains the bosses", meets = 4 },
-  { name = "Liandra", class = "PRIEST", role = "HEALER", level = 80, stars = 5, tags = { heal = true }, meets = 2, lang = "fr" },
-  { name = "Vexmora", class = "MAGE", role = "DAMAGER", level = 79, stars = 4, tags = { dd = true }, meets = 1, lang = "en" },
-  { name = "Torvik", class = "HUNTER", role = "DAMAGER", level = 80, stars = 3, meets = 1 },
-  { name = "Grimzag", class = "ROGUE", role = "DAMAGER", level = 78, stars = 1, tags = { ninja = true },
+  { name = "Liandra", class = "PRIEST", role = "HEALER", level = 51, stars = 5, tags = { heal = true }, meets = 2, lang = "fr" },
+  { name = "Vexmora", class = "MAGE", role = "DAMAGER", level = 50, stars = 4, tags = { dd = true }, meets = 1, lang = "en" },
+  { name = "Torvik", class = "HUNTER", role = "DAMAGER", level = 49, stars = 3, meets = 1 },
+  { name = "Grimzag", class = "ROGUE", role = "DAMAGER", level = 48, stars = 1, tags = { ninja = true },
     note = "Needs on everything" },
-  { name = "Selunea", class = "DRUID", role = "HEALER", level = 80, meets = 3 },
+  { name = "Selunea", class = "DRUID", role = "HEALER", level = 52, meets = 3 },
 }
 
 local function DemoPlayers()
@@ -199,13 +199,13 @@ local function DemoPlayers()
   for i, d in ipairs(DEMO) do
     local p = { id = 100000 + i, name = d.name .. "-" .. realm, guid = "Player-0-DEMO" .. i, class = d.class,
                 level = d.level, lang = d.lang, last = now - i * 3600, entries = {} }
-    for k = 1, d.meets or 0 do
+    for k = d.meets or 0, 1, -1 do -- älteste zuerst, wie in einer echten Chronik
       table.insert(p.entries, { t = now - (k * 6 + i) * 86400, kind = "m", lvl = d.level - 1, role = d.role,
-        zone = ns:ActiveLang() == "deDE" and "Die Todesminen" or "The Deadmines" })
+        zone = "Zul'Farrak" })
     end
     if d.stars or d.tags then
       table.insert(p.entries, { t = now - i * 3600, kind = "r", stars = d.stars, tags = d.tags, note = d.note,
-        lvl = d.level, role = d.role, zone = ns:ActiveLang() == "deDE" and "Zul'Farrak" or "Zul'Farrak" })
+        lvl = d.level, role = d.role, zone = "Maraudon" })
     end
     players[p.id] = p
   end
@@ -213,11 +213,13 @@ local function DemoPlayers()
 end
 
 local function DemoSession(players)
-  local s = { id = time(), members = {}, order = {}, meet = {}, instance = ns:ActiveLang() == "deDE" and "Die Todesminen" or "The Deadmines" }
+  local s = { id = time(), members = {}, order = {}, meet = {}, instance = "Maraudon" }
   for i = 1, 5 do
     local p, d = players[100000 + i], DEMO[i]
-    local short, realm = p.name:match("^([^%-]+)%-(.+)$")
-    s.members[p.guid] = { name = short, realm = realm, guid = p.guid, class = p.class, level = p.level, role = d.role }
+    -- Realm kann leer sein (Forever liefert für den eigenen Realm keinen Namen): Name immer direkt setzen
+    local realm = ns.MyRealm()
+    s.members[p.guid] = { name = d.name, realm = realm ~= "" and realm or nil, guid = p.guid, class = p.class,
+                          level = p.level, role = d.role }
     s.order[#s.order + 1] = p.guid
   end
   return s

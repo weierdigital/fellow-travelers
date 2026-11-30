@@ -1291,6 +1291,11 @@ def test_screenshot_tour(addon):
         texts.append(addon.run(bar + "return b.text:GetText()"))
         addon.run(bar + "b.next:Click()")
     assert texts[0].startswith("Screenshot 1/6") and texts[5].startswith("Screenshot 6/6")
+    addon.run(bar + "b.back:Click() b.back:Click() b.back:Click() b.back:Click() b.back:Click()")  # zurück zu 1
+    stars = {r.info.name: r.stars.value for r in group_rows(addon)}
+    assert stars["Brakka"] == 5 and stars["Grimzag"] == 1
+    addon.run(bar + "b.next:Click()")  # weiter: Beispielsterne werden nicht gespeichert
+    assert addon.run("return #ns:Find((ns.FullName('Brakka'))).entries") == 5
     assert addon.run("return GameTooltip.shown") is not None
     addon.run(bar + "b.close:Click()")
     assert addon.run("return ns.demo") is None and players(addon) == 1
@@ -1302,3 +1307,11 @@ def test_find_by_full_name_ignores_extra_returns(addon):
     addon.run("ns:Resolve({ name = 'Lia', realm = 'MirageRaceway', guid = 'Player-2-C2' })")
     assert addon.run("return ns:Find((ns.FullName('Lia-MirageRaceway'))) ~= nil") is True
     assert addon.run("return ns:Find(ns.FullName('Lia-MirageRaceway'))") is None  # so wäre es falsch
+
+
+def test_demo_group_with_empty_realm():
+    # Forever liefert für den eigenen Realm einen leeren Namen: Beispielgruppe und Rundgang müssen trotzdem gehen
+    a = Addon(saved="function GetNormalizedRealmName() return nil end function GetRealmName() return '' end")
+    a.g.SlashCmdList.WEGGEFAEHRTEN("shots")
+    rows = {r.info.name: r for r in group_rows(a)}
+    assert rows["Brakka"].stars.value == 5 and "früh weg" in rows["Torvik"].history.GetText(rows["Torvik"].history)

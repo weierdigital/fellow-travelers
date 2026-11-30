@@ -6,6 +6,8 @@ Rate the people you group with: 1 to 5 stars, a few tags like "Friendly / helpfu
 Fellow Travelers shows it wherever you meet players again: in tooltips, in chat, in the group finder and the moment
 someone joins your group. Everything stays on your computer.
 
+![Group tab](../screenshots/group-tab.png)
+
 ## Why it's different
 
 - **A chronicle, not just a score.** Every meeting and rating is kept with date, dungeon, level and role, even
@@ -32,6 +34,14 @@ someone joins your group. Everything stays on your computer.
 - **Chronicle** with search (name, note, tag, class, dungeon), filters and sorting.
 - **Export / Import** as text to back up or move your data.
 - English, German and French interface.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Chronicle](../screenshots/chronicle.png) | ![Profile](../screenshots/profile.png) |
+| ![Tooltip](../screenshots/tooltip.png) | ![Chat](../screenshots/chat.png) |
+| ![Options](../screenshots/options.png) | |
 
 ## Commands
 

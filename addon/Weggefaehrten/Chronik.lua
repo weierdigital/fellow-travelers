@@ -3,7 +3,7 @@
 local _, ns = ...
 local L = ns.L
 
-local LIST_ROWS = 17
+local LIST_ROWS = 16
 local win
 
 -- Filter der Liste: Reiter über der Liste

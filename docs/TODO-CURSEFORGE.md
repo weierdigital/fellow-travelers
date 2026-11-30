@@ -38,10 +38,7 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 ## Projektseite
 
 - [x] Logo 400x400: `docs/curseforge/logo.png` (mit Codex erstellt)
-- [ ] Screenshots (docs/screenshots): Gruppe-Reiter und Rechtsklick auf sich selbst da; noch: Gruppe-Reiter mit
-      0.8.0 (Namen ohne „-“, ein paar Sterne gesetzt), Chronik, Profil eines Beispielspielers, Tooltip mit Sternen,
-      Farbmarken im Gruppenfinder. Keine echten fremden Spielernamen.
-- [x] Beschreibung englisch zuerst, Deutsch darunter: `docs/curseforge/description.md`
+- [x] Screenshots in docs/screenshots: Gruppe, Chronik, Profil, Tooltip, Chat, Optionen (Beispieldaten, englisch)
 - [ ] Kategorien: Group, Chat & Communication
 - [x] Changelog englisch (Workflow nimmt den Abschnitt der Version)
 
