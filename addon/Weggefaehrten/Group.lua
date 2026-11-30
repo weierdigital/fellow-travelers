@@ -2,8 +2,6 @@
 -- warnen und nach dem Dungeon alle Mitspieler (auch die, die schon gegangen sind) zum Bewerten anbieten.
 local _, ns = ...
 
-local MAX_ROWS = 10      -- große Zeilen (Gruppe)
-local MAX_COMPACT = 40   -- kompakte Zeilen (Raid), zwei Spalten
 
 local function GroupUnits()
   local units = {}
@@ -176,16 +174,13 @@ ns:On("PLAYER_REGEN_ENABLED", function()
   if ns.promptAfterCombat then ns.promptAfterCombat = nil PromptAfterDungeon() end
 end)
 
--- Gruppenfenster ------------------------------------------------------------------------------------
--- Alles in einem Fenster: je Mitspieler eine Bewertungszeile (Row.lua). Gespeichert wird mit „Speichern“.
--- Die Höhe passt sich der Gruppengröße an. Mehr als 5 Leute (Raid): kompakte Zeilen in zwei Spalten,
--- sortiert nach Tank, Heiler, Schaden.
-local win
+-- Gruppe-Reiter ---------------------------------------------------------------------------------------
+-- Im Hauptfenster (Main.lua): je Mitspieler eine kompakte Zeile (Row.lua), 5er und Raid gleich, sortiert nach
+-- Tank, Heiler, Schaden. Feste Fenstergröße, mehr Zeilen scrollen. Gespeichert wird mit „Speichern“ (und beim
+-- Schließen, damit keine Notiz verloren geht).
+local win -- das Panel des Reiters
 
-local W = 780
-local ROW_GAP = 4
-local TOP, BOTTOM = 46, 78
-local COL_GAP = 8
+local MAX_ROWS = 40
 local ROLE_RANK = { TANK = 1, HEALER = 2, DAMAGER = 3 }
 
 function SessionRating(p, s)
@@ -193,7 +188,7 @@ function SessionRating(p, s)
 end
 
 function ns:FocusNextNote(row)
-  local rows, at = win.active or win.rows, nil
+  local rows, at = win.rows, nil
   for i, r in ipairs(rows) do if r == row then at = i end end
   for k = 1, #rows do
     local r = rows[((at or 0) + k - 1) % #rows + 1]
@@ -201,97 +196,78 @@ function ns:FocusNextNote(row)
   end
 end
 
-local function BuildGroupWindow()
-  local f = ns:Window("WeggefaehrtenGroup", W, TOP + BOTTOM + ns.ROW_H, "Weggefährten: Gruppe bewerten")
-  f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -28)
-  f.rows = {}
+local function Header(p, text, x)
+  local h = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  h:SetPoint("TOPLEFT", p, "TOPLEFT", 6 + x, -6)
+  h:SetText(text)
+  return h
+end
+
+local function BuildGroupTab(p)
+  win = p
+  local C = ns.COLS
+  local rowW = p.width - 34
+  Header(p, "Spieler", C.name)
+  Header(p, "vorher", C.hist)
+  Header(p, "Spr.", C.lang)
+  Header(p, "Sterne", C.stars)
+  Header(p, "Notiz", C.note + 6)
+  local marksHead = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  marksHead:SetPoint("TOPRIGHT", p, "TOPRIGHT", -54, -6)
+  marksHead:SetText("Marken")
+
+  p.scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
+  p.scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -22)
+  p.scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -26, 40)
+  p.list = CreateFrame("Frame", nil, p.scroll)
+  p.list:SetSize(rowW, 10)
+  p.scroll:SetScrollChild(p.list)
+  p.rows = {}
   for i = 1, MAX_ROWS do
-    local row = ns:RatingRow(f, W - 28, {
-      noteHint = "Notiz (Tab: nächste Zeile)",
+    local row = ns:CompactRow(p.list, rowW, {
+      noteHint = "Notiz (Tab: nächste)",
       onTab = function(r) ns:FocusNextNote(r) end,
     })
     row.groupRow = true
-    row:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -TOP - (i - 1) * (ns.ROW_H + ROW_GAP))
-    row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0.065)
-    f.rows[i] = row
-  end
-  f.compact = {}
-  local cw = math.floor((W - 28 - COL_GAP) / 2)
-  for i = 1, MAX_COMPACT do
-    local row = ns:CompactRow(f, cw, { noteHint = "Notiz", onTab = function(r) ns:FocusNextNote(r) end })
-    row.groupRow = true
+    row:SetPoint("TOPLEFT", p.list, "TOPLEFT", 0, -(i - 1) * (ns.COMPACT_H + 2))
+    row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0.07)
     row:Hide()
-    f.compact[i] = row
+    p.rows[i] = row
   end
-  f.save = ns:Button(f, "Speichern", 110, function() ns:SaveGroupRating() end)
-  f.save:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
-  f.later = ns:Button(f, "Nicht jetzt", 100, function() f:Hide() end)
-  f.later:SetPoint("RIGHT", f.save, "LEFT", -8, 0)
-  local function Refresh() for _, r in ipairs(f.active or f.rows) do if r.info then r:Refresh() end end end
-  f.greet = ns:Check(f, "Bei 5 und 1 Stern kurz anflüstern", function(on) ns:SetOpt("greetWhisper", on) Refresh() end)
-  f.greet:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 40)
-  f.low = ns:Check(f, "auch bei 2-4 Sternen", function(on) ns:SetOpt("greetMid", on) Refresh() end)
-  f.low:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 250, 40)
-  f.auto = ns:Check(f, "Nach jedem Dungeon fragen", function(on) ns:SetOpt("afterDungeon", on) end)
-  f.auto:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
-  f.ignore = ns:Check(f, "1 Stern: ignorieren", function(on) ns:SetOpt("ignoreOneStar", on) Refresh() end)
-  f.ignore:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 250, 14)
-  f.raidNote = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.raidNote:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 45)
-  f.raidNote:SetText("Raid: der Botenrabe flüstert hier nie von selbst.")
-  return f
+  p.empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  p.empty:SetPoint("CENTER", p, "CENTER", 0, 20)
+  p.empty:SetText("Keine Gruppe.\nNach dem nächsten Dungeon stehen deine Mitspieler hier.")
+
+  local function Refresh() for _, r in ipairs(p.rows) do if r.info then r:Refresh() end end end
+  p.greet = ns:Check(p, "Botenrabe: kurz anflüstern (5 und 1 Stern)", function(on) ns:SetOpt("greetWhisper", on) Refresh() end)
+  p.greet:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 4, 8)
+  p.raidNote = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.raidNote:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 8, 14)
+  p.raidNote:SetText("Raid: der Botenrabe flüstert hier nie von selbst.")
+  p.auto = ns:Check(p, "Nach jedem Dungeon fragen", function(on) ns:SetOpt("afterDungeon", on) end)
+  p.auto:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 300, 8)
+  p.save = ns:Button(p, "Speichern", 110, function() ns:SaveGroupRating() end)
+  p.save:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 8)
 end
 
--- manual = true: per /wf gruppe oder Knopf (auch ohne Dungeon)
-function ns:OpenGroupRating(manual)
-  if manual then ns:ScanGroup() end
+-- Inhalt des Reiters für die aktuelle (oder letzte) Gruppe
+local function FillGroupTab(p)
   local s = ns.session or ns.lastSession
-  if not s or #s.order == 0 then
-    ns:Print("Keine Gruppe zum Bewerten gefunden.")
-    return
-  end
-  win = win or BuildGroupWindow()
-  win.sessionRef = s
-  local rated = RatedCount(s)
-  win.hint:SetText((s.instance and (s.instance .. " · ") or "")
-    .. (#s.order > 5 and "Sterne anklicken, Notiz optional. Markierungen: Rechtsklick > Bewerten. "
-        or "Sterne und Markierungen anklicken, Notiz optional. Name anklicken: Chronik. ")
-    .. (rated > 0 and (rated .. " von " .. #s.order .. " schon bewertet.") or ""))
-  win.auto:SetChecked(ns:Opt("afterDungeon"))
-  win.greet:SetChecked(ns:Opt("greetWhisper"))
-  win.low:SetChecked(ns:Opt("greetMid"))
-  win.ignore:SetChecked(ns:Opt("ignoreOneStar"))
-  -- Raid: keine Flüster-Optionen anbieten, stattdessen Hinweis
-  win.greet:SetShown(not s.raid)
-  win.low:SetShown(not s.raid)
-  win.raidNote:SetShown(s.raid and true or false)
+  p.sessionRef = s
+  p.greet:SetChecked(ns:Opt("greetWhisper"))
+  p.auto:SetChecked(ns:Opt("afterDungeon"))
   local keys = {}
-  for _, key in ipairs(s.order) do if s.members[key] then keys[#keys + 1] = key end end
-  local compact = #keys > 5
-  if compact then
-    -- Raid: Tanks, Heiler, Schaden, dann nach Name
-    local function Rank(k) return ROLE_RANK[s.members[k].role or ""] or 4 end
-    table.sort(keys, function(x, y)
-      local rx, ry = Rank(x), Rank(y)
-      if rx ~= ry then return rx < ry end
-      return (s.members[x].name or "") < (s.members[y].name or "")
-    end)
-  end
-  win.active = compact and win.compact or win.rows
-  for _, row in ipairs(compact and win.rows or win.compact) do row.info, row.player = nil, nil row:Hide() end
+  if s then for _, key in ipairs(s.order) do if s.members[key] then keys[#keys + 1] = key end end end
+  table.sort(keys, function(x, y)
+    local rx, ry = ROLE_RANK[s.members[x].role or ""] or 4, ROLE_RANK[s.members[y].role or ""] or 4
+    if rx ~= ry then return rx < ry end
+    return (s.members[x].name or "") < (s.members[y].name or "")
+  end)
   local shown = 0
-  local perCol = math.max(1, math.ceil(math.min(#keys, MAX_COMPACT) / 2))
-  for i, row in ipairs(win.active) do
+  for i, row in ipairs(p.rows) do
     local info = keys[i] and s.members[keys[i]]
     if info then
       shown = shown + 1
-      if compact then
-        local col, line = math.floor((i - 1) / perCol), (i - 1) % perCol
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", win, "TOPLEFT", 14 + col * (row.width + COL_GAP), -TOP - line * (ns.COMPACT_H + 2))
-        row.bg:SetColorTexture(1, 1, 1, line % 2 == 0 and 0.065 or 0.035)
-      end
       row:Load(info, nil, { session = s })
       row:Show()
     else
@@ -299,14 +275,30 @@ function ns:OpenGroupRating(manual)
       row:Hide()
     end
   end
-  if compact then
-    win.title:SetText("Weggefährten: Raid bewerten (" .. shown .. ")")
-    win:SetHeight(TOP + BOTTOM + perCol * (ns.COMPACT_H + 2))
-  else
-    win.title:SetText("Weggefährten: Gruppe bewerten")
-    win:SetHeight(TOP + BOTTOM + math.max(shown, 1) * (ns.ROW_H + ROW_GAP))
+  p.list:SetHeight(shown * (ns.COMPACT_H + 2) + 4)
+  p.empty:SetShown(shown == 0)
+  local raid = s and s.raid and true or false
+  p.greet:SetShown(shown > 0 and not raid)
+  p.raidNote:SetShown(raid)
+  p.save:SetShown(shown > 0)
+  if s and shown > 0 then
+    local rated = RatedCount(s)
+    ns:SetSubtitle((s.instance and (s.instance .. " · ") or "") .. (raid and "Raid · " or "")
+      .. shown .. " Spieler · " .. rated .. " bewertet")
   end
-  win:Show()
+end
+
+ns:AddTab("gruppe", "Gruppe", BuildGroupTab, FillGroupTab)
+
+-- manual = true: per /wf gruppe, Rechtsklick auf dich oder Knopf (auch ohne Dungeon)
+function ns:OpenGroupRating(manual)
+  if manual then ns:ScanGroup() end
+  local s = ns.session or ns.lastSession
+  if not s or #s.order == 0 then
+    ns:Print("Keine Gruppe zum Bewerten gefunden.")
+    return
+  end
+  ns:ShowTab("gruppe")
 end
 
 function ns:SaveGroupRow(row)
@@ -314,12 +306,19 @@ function ns:SaveGroupRow(row)
   return row:Save()
 end
 
-function ns:SaveGroupRating()
+-- Alle Zeilen speichern (ohne Fenster zu schließen); Anzahl gespeicherter Bewertungen
+function ns:SaveGroupRows()
+  if not win then return 0 end
   local n = 0
-  for _, row in ipairs(win.active or win.rows) do
+  for _, row in ipairs(win.rows) do
     if ns:SaveGroupRow(row) then n = n + 1 end
   end
+  return n
+end
+
+function ns:SaveGroupRating()
+  local n = ns:SaveGroupRows()
   if n > 0 then ns:Print(("%d Bewertung%s gespeichert."):format(n, n == 1 and "" or "en")) end
-  win:Hide()
+  ns:CloseMain()
   ns:FlushGreetings() -- Botenrabe: draußen sofort, in der Instanz nach dem Verlassen
 end

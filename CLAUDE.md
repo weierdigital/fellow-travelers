@@ -14,18 +14,24 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     Frames im Finder mit `resultID` (Feld oder Listendaten), Name über `C_LFGList.GetSearchResultInfo().leaderName`;
     Tooltip über `Show`-Hook, Sterne in der Liste per Abfrage alle 0,4 s, solange der Finder offen ist.
     `/wf diag` schreibt den echten Aufbau nach `WeggefaehrtenDB.diag` (nach `/reload` lesbar).
-  - `Editor.lua`: gemeinsame Bausteine (`ns:Window`, `ns:StarPicker`, `ns:Check`, `ns:Button`, `ns:Chip`) und das
+  - `LFG.lua`: Anbindung an das Fremd-Addon „LFG - How It Should Be“ (`LFGEnhanced`): `hooksecurefunc` auf
+    `LFGEnhanced.PopulateListingTooltip(tooltip, entry)` ergänzt Sterne/Markierungen/Notiz bekannter Anführer und
+    Mitglieder. Nur lesen, an dem Addon nichts ändern; fehlt es, passiert nichts (`## OptionalDeps`).
+  - `Main.lua`: Hauptfenster (`PortraitFrameTemplate`, 720x520, Reiter unten `PanelTabButtonTemplate`). Module melden
+    sich mit `ns:AddTab(id, label, build, show)` an; `ns:ShowTab`, `ns:ToggleMain`, `ns:CloseMain`, `ns:SetSubtitle`.
+  - `Editor.lua`: gemeinsame Bausteine (`ns:StarPicker`, `ns:Check`, `ns:Button`, `ns:Chip`) und das
     Profilfenster (Rechtsklick, Chronik; `PortraitFrameTemplate`): Porträt/Klasse, Bewertung (Logik von `Row.lua` per
     `ns:RowMixin`/`ns:RowWidgets`), Sprache, Verlauf aller Einträge. Sterne/Markierungen/Sprache speichern sofort,
     Notiz mit Enter, Position gemerkt.
-  - `Row.lua`: die Bewertungszeile (`ns:RatingRow`, `row:Load`/`row:Save`), gleich im Gruppen- und Rechtsklick-Fenster:
-    Name (Klick = Chronik), Vorgeschichte, Sterne, Notiz, Markierungen (gute nur passend zur Rolle), Botenrabe-Hinweis.
+  - `Row.lua`: die Bewertungslogik (`ns:RowMixin`, `row:Load`/`row:Save`) und die kompakte Zeile des Gruppe-Reiters
+    (`ns:CompactRow`, Spalten `ns.COLS`): Rolle, Name (Klick = Chronik), Vorgeschichte, Sprache, Sterne, Notiz,
+    Marken-Knopf (Menü über `MenuUtil.CreateContextMenu`, gute Markierungen nur passend zur Rolle, `ns.TagFits`).
     Speichert nur Geändertes; mit `entry` wird genau dieser Chronik-Eintrag bearbeitet. Knopf DE/EN/FR wechselt die
     Sprache des Spielers.
   - `Menu.lua`: Rechtsklick-Menü (`Menu.ModifyMenu`, `MENU_UNIT_*`): nur ein Knopf „Bewerten“, kein Untermenü. Auf dich selbst (`MENU_UNIT_SELF` oder eigene Gruppeneinheit): „Gruppe/Raid bewerten“.
-  - `Group.lua`: Gruppe beobachten (Treffen, Beitrittswarnung), Fenster „Gruppe bewerten“ nach dem Dungeon. Ab 6 Leuten kompakte Zeilen (`ns:CompactRow`) in zwei Spalten, nach Rolle sortiert. Raid (`s.raid`, `ns:IsRaidContact`): der Addon flüstert nie von selbst.
-    Alles in einem Fenster: je Spieler eine Bewertungszeile, gespeichert mit „Speichern“. Höhe passt sich der
-    Gruppengröße an; Tab springt zur nächsten Notiz.
+  - `Group.lua`: Gruppe beobachten (Treffen, Beitrittswarnung) und Reiter „Gruppe“ (nach dem Dungeon von selbst):
+    je Spieler eine kompakte Zeile, nach Rolle sortiert, scrollt; gespeichert mit „Speichern“ und beim Schließen.
+    Tab springt zur nächsten Notiz. Raid (`s.raid`, `ns:IsRaidContact`): der Addon flüstert nie von selbst.
     Die Gruppe (`ns.session`) übersteht `/reload`: bei `PLAYER_LOGOUT` nach `db.group`, beim Laden zurück, wenn ein
     Mitspieler wieder da ist (max. 3 h). Nach dem Dungeon fragt es nur, wenn noch jemand unbewertet ist.
   - `Gruss.lua`: Botenrabe. Jede Sterne-Bewertung über `ns:Rate` legt einen Brief in `ns.outbox` (neuester Stand je
@@ -42,10 +48,10 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     (Meldung bei 4-5 Sternen, bei 5 Sternen Flüstern höchstens alle 6 h, nie im Kampf). Startaufstellung (erste 5 s)
     meldet nur der Check.
   - `Social.lua`: Sterne im Chat (Nachrichtenfilter), Meldung bei Gruppeneinladungen, Selbsttest `/wf test`.
-  - `Chronik.lua`: Chronik-Fenster mit Suche, Filter-Reitern (Bewertet, Lieblinge, Gemieden, Zuletzt), Zeitleiste
-    (Einträge einzeln bearbeiten/löschen), Knopf „Einstellungen“.
-  - `Settings.lua`: Einstellungen im Spielmenü (Settings-API, Canvas), sonst eigenes Fenster. Neue Optionen dort in
-    `SECTIONS` eintragen, Standardwert in `ns.DEFAULTS`.
+  - `Chronik.lua`: Reiter „Chronik“ mit Suche, Filtern (Bewertet, Lieblinge, Gemieden, Zuletzt), Zeitleiste
+    (Einträge einzeln bearbeiten/löschen).
+  - `Settings.lua`: Reiter „Optionen“ und dieselben Häkchen im Spielmenü (Settings-API, Canvas). Neue Optionen in
+    `SECTIONS` eintragen, Standardwert in `ns.DEFAULTS`. Ab Werk still: nichts flüstert oder ignoriert von selbst.
 - **Datenpflege:** Treffen am selben Tag im selben Dungeon werden gebündelt (`n`); unbewertete Spieler ohne
   Kontakt seit `pruneDays` (Standard 90) fallen beim Laden weg. Bewertete bleiben immer.
 

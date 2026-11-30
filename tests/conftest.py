@@ -177,6 +177,7 @@ function _NewMenu()
   function m:CreateDivider() end
   function m:CreateTitle(t) return add("title", t) end
   function m:CreateButton(t, cb) return add("button", t, cb) end
+  function m:CreateCheckbox(t, isSel, set, data) return add("check", t, isSel, set) end
   return m
 end
 

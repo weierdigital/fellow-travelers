@@ -40,25 +40,6 @@ function ns:StarPicker(parent, size, onPick)
   return box
 end
 
-function ns:Window(name, width, height, title)
-  local f = CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
-  f:SetSize(width, height)
-  f:SetPoint("CENTER")
-  f:SetFrameStrata("DIALOG")
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:SetClampedToScreen(true)
-  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.title:SetPoint("TOP", f, "TOP", 0, -5)
-  f.title:SetText(title)
-  if name and UISpecialFrames then table.insert(UISpecialFrames, name) end -- schließt mit Esc
-  f:Hide()
-  return f
-end
-
 function ns:Button(parent, text, width, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(width or 100, 22)
@@ -117,9 +98,9 @@ end
 -- Markierungen speichern sofort, die Notiz mit Enter oder beim Schließen), die Sprache fürs Flüstern (bleibt für
 -- alle Treffen) und der Verlauf aller früheren Treffen und Bewertungen. Verschiebbar; die Position wird gemerkt.
 local editor
-local PW, PH = 600, 560
+local PW, PH = 400, 580
 local LOG_W = PW - 64
-local LOG_TOP = -282
+local LOG_TOP = -330
 
 local function SavePosition(f)
   local point, _, relPoint, x, y = f:GetPoint()
@@ -188,7 +169,7 @@ local function LogRow(f, i)
   r.sel:SetColorTexture(1, 0.82, 0, 0.12)
   r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.text:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -2)
-  r.text:SetWidth(LOG_W - 140)
+  r.text:SetWidth(LOG_W - 70)
   r.text:SetJustifyH("LEFT")
   r.text:SetSpacing(2)
   r.del = SmallButton(r, "Löschen", function()
@@ -196,7 +177,7 @@ local function LogRow(f, i)
   end)
   r.del:SetPoint("TOPRIGHT", r, "TOPRIGHT", -2, -2)
   r.edit = SmallButton(r, "Bearbeiten", function() ns:OpenEditor(nil, r.player, r.entry) end)
-  r.edit:SetPoint("TOPRIGHT", r.del, "TOPLEFT", -4, 0)
+  r.edit:SetPoint("TOPRIGHT", r.del, "BOTTOMRIGHT", 0, -2)
   f.logRows[i] = r
   return r
 end
@@ -291,22 +272,23 @@ local function BuildEditor()
   f.facts = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.facts:SetPoint("TOPLEFT", row.history, "BOTTOMLEFT", 0, -3)
   f.facts:SetWidth(PW - 90)
+  f.facts:SetWordWrap(true)
   f.facts:SetJustifyH("LEFT")
 
   -- Bewertung
   Heading(f, "Bewertung", -96)
   f.status = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.status:SetPoint("TOPRIGHT", f, "TOPRIGHT", -20, -98)
-  ns:RowWidgets(row, { star = 24, note = PW - 48, chip = 64 })
+  ns:RowWidgets(row, { star = 24, note = PW - 52, chip = 64 })
   row.stars:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -116)
-  row.label:SetWidth(240)
-  row.chipX, row.chipY, row.chipW = 20, -148, 64
-  row.hintX, row.hintY = 20, -172
+  row.label:SetWidth(200)
+  row.chipX, row.chipY, row.chipW, row.chipWrap = 20, -148, 64, true
+  row.hintX, row.hintY = 20, -196
   row.hint:SetSize(PW - 40, 16)
-  row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -192)
+  row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -216)
 
   -- Sprache fürs Flüstern
-  Heading(f, "Flüstern auf", -226)
+  Heading(f, "Flüstern auf", -250)
   f.langs = {}
   for i, l in ipairs(ns.LANGS) do
     local b = ns:Chip(row, { id = l.id, short = l.text, text = "Der Botenrabe flüstert auf " .. l.name
@@ -317,8 +299,8 @@ local function BuildEditor()
         row:RefreshLang()
         row:Refresh()
         f.status:SetText("|cff66ff99Sprache gespeichert|r")
-      end, 90)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + (i - 1) * 96, -246)
+      end, 72)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + (i - 1) * 76, -270)
     f.langs[i] = b
   end
   function row:OnLang(id)
@@ -326,8 +308,8 @@ local function BuildEditor()
   end
 
   -- Testgruß: jetzt sofort einen Beispieltext in der gewählten Sprache flüstern (mit Rückfrage)
-  f.test = ns:Button(row, "Testgruß senden", 130, function() ns:SendTestGreeting(row) end)
-  f.test:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + #ns.LANGS * 96 + 10, -245)
+  f.test = ns:Button(row, "Testgruß", 90, function() ns:SendTestGreeting(row) end)
+  f.test:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -269)
   f.test:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Testgruß senden")
@@ -341,7 +323,7 @@ local function BuildEditor()
   -- Verlauf
   Heading(f, "Verlauf", LOG_TOP + 8)
   f.logCount = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.logCount:SetPoint("TOPLEFT", f, "TOPLEFT", 84, LOG_TOP + 7)
+  f.logCount:SetPoint("TOPLEFT", f, "TOPLEFT", 76, LOG_TOP + 7)
   f.log = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   f.log:SetPoint("TOPLEFT", f, "TOPLEFT", 20, LOG_TOP - 12)
   f.log:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 44)

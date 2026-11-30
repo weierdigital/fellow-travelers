@@ -1,5 +1,6 @@
--- Weggefährten: die Bewertungszeile. Ein Baustein für das Gruppenfenster und das Rechtsklick-Fenster, damit
--- beide gleich aussehen und gleich funktionieren. Im Raid eine kompakte Zeile (CompactRow). Sonst zwei Zeilen:
+-- Weggefährten: die Bewertungszeile. Ein Baustein für den Gruppe-Reiter und das Profilfenster, damit beide gleich
+-- funktionieren. Gruppe-Reiter: kompakte Zeile (CompactRow), Profil: eigener Aufbau über RowMixin + RowWidgets.
+-- Inhalt einer Bewertung:
 --   oben:  Name (Klick = Chronik) · Sterne · Stern-Text · Notiz
 --   unten: Vorgeschichte · Markierungen (gute nur passend zur Rolle) · was der Botenrabe tun wird
 local _, ns = ...
@@ -7,6 +8,7 @@ local _, ns = ...
 ns.ROW_H = 48
 local CHIP_W = 52
 local ROLE_TAG = { TANK = "tank", HEALER = "heal", DAMAGER = "dd" }
+local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
 local function TagKey(t)
   local ids = {}
@@ -30,6 +32,20 @@ function ns:HistoryText(p, s, current)
   if meets > 0 then parts[#parts + 1] = meets .. "x getroffen" end
   if last then parts[#parts + 1] = "zuletzt " .. ns.Stars(last.stars, 9) end
   return "|cff999999" .. table.concat(parts, " · ") .. "|r"
+end
+
+-- Ganz kurz für die kompakte Zeile: „neu“, „3x“, „3x“ + Sterne der letzten Bewertung
+function ns:HistoryShort(p, s, current)
+  if not p then return "|cff888888neu|r" end
+  local meets, last = 0, nil
+  for _, e in ipairs(p.entries) do
+    if e ~= current and not (s and e.gs == s.id) then
+      if e.kind == "m" then meets = meets + (e.n or 1) end
+      if e.stars then last = e end
+    end
+  end
+  if meets == 0 and not last then return "|cff888888neu|r" end
+  return "|cff999999" .. (meets > 0 and (meets .. "x ") or "") .. "|r" .. (last and ns.Stars(last.stars, 9) or "")
 end
 
 -- Kurze Vorschau, was der Botenrabe nach dem Speichern tut
@@ -70,11 +86,12 @@ function RowMethods:Changed()
 end
 
 -- Passende Markierungen: die gute zur Rolle (ohne Rolle alle drei), Nett, dann die schlechten
--- Lage einstellbar (Profilfenster): chipX/chipY/chipW, hintX/hintY; sonst die Zeile im Gruppenfenster
+-- Lage einstellbar (Profilfenster): chipX/chipY/chipW, chipWrap, hintX/hintY; sonst die Zeile im Gruppenfenster
 function RowMethods:LayoutChips(role)
   if self.compact then
-    for _, chip in ipairs(self.chips) do chip:Hide() end
+    for _, chip in ipairs(self.chips) do chip:Hide() chip:SetOn(self.tags[chip.tagId]) end
     self.hint:Hide()
+    self:UpdateMarks()
     return
   end
   local own = ROLE_TAG[role or ""]
@@ -84,6 +101,7 @@ function RowMethods:LayoutChips(role)
     local show = not (id == "tank" or id == "heal" or id == "dd") or not own or id == own or self.tags[id]
     chip:ClearAllPoints()
     if show then
+      if self.chipWrap and x + w > self.width - 16 then x, y = self.chipX or 188, y - 23 end
       chip:SetPoint("TOPLEFT", self, "TOPLEFT", x, y)
       x = x + w + 3
       chip:Show()
@@ -92,6 +110,7 @@ function RowMethods:LayoutChips(role)
     end
     chip:SetOn(self.tags[id])
   end
+  self.chipBottom = y
   local hx = self.hintX or (x + 6)
   self.hint:ClearAllPoints()
   self.hint:SetPoint("TOPLEFT", self, "TOPLEFT", hx, self.hintY or (y - 1))
@@ -123,7 +142,15 @@ function RowMethods:Load(info, p, ctx)
   self.role, self.class = role, class
   self.name:SetText("|c" .. ns.ClassColor(class) .. ns.ShortName(full) .. "|r |cffaaaaaa"
     .. ((lvl and not self.compact) and ("L" .. lvl) or "") .. ((role and ns.ROLE_TEXT[role]) and (" " .. ns.ROLE_TEXT[role]) or "") .. "|r")
-  self.history:SetText(ns:HistoryText(p, ctx.session, e))
+  if self.compact then
+    self.history:SetText(ns:HistoryShort(p, ctx.session, e))
+    if self.roleIcon then
+      self.roleIcon:SetShown(ROLE_ATLAS[role or ""] ~= nil)
+      if ROLE_ATLAS[role or ""] then self.roleIcon:SetAtlas(ROLE_ATLAS[role]) end
+    end
+  else
+    self.history:SetText(ns:HistoryText(p, ctx.session, e))
+  end
   self.prevStars = e and e.stars or 0
   self.prevNote = e and e.note or ""
   self.tags = {}
@@ -229,51 +256,115 @@ local function LangButton(row)
   row.langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- parent, width; opts = { onChange(row), onEnter(row), onTab(row), onName(row) }
-function ns:RatingRow(parent, width, opts)
-  local row = ns:RowMixin(CreateFrame("Frame", nil, parent), width, opts)
-  row:SetSize(width, ns.ROW_H)
-  row.bg = row:CreateTexture(nil, "BACKGROUND")
-  row.bg:SetAllPoints()
-  row.bg:SetColorTexture(1, 1, 1, 0.05)
+-- Kompakte Zeile (Gruppe-Reiter, 5er und Raid): Rolle · Name · Vorgeschichte · Sprache · Sterne · Notiz · Marken.
+-- Markierungen über ein kleines Menü am Knopf „Marken“, voll ausgeschrieben im Profilfenster.
+ns.COMPACT_H = 24
+-- Spalten (x) für Zeile und Kopfzeile im Gruppe-Reiter
+ns.COLS = { role = 6, name = 26, hist = 160, lang = 228, stars = 262, note = 352 }
 
-  NameButton(row, 176, "GameFontHighlight")
-  row.nameBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -4)
-  row.history = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.history:SetPoint("TOPLEFT", row, "TOPLEFT", 6, -28)
-  row.history:SetWidth(146)
-  row.history:SetJustifyH("LEFT")
-  LangButton(row)
-  row.langBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 154, -27)
-
-  ns:RowWidgets(row, { note = width - 440 })
-  row.stars:SetPoint("TOPLEFT", row, "TOPLEFT", 188, -4)
-  row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 432, -3)
-  return row
-end
-
--- Kompakte Zeile für den Raid: eine Zeile, Name · Sprache · Sterne · Notiz. Vorgeschichte im Tooltip am Namen,
--- Markierungen nur im Profilfenster (Rechtsklick > Bewerten).
-ns.COMPACT_H = 22
 function ns:CompactRow(parent, width, opts)
+  local C = ns.COLS
   local row = ns:RowMixin(CreateFrame("Frame", nil, parent), width, opts)
   row.compact = true
   row:SetSize(width, ns.COMPACT_H)
   row.bg = row:CreateTexture(nil, "BACKGROUND")
   row.bg:SetAllPoints()
   row.bg:SetColorTexture(1, 1, 1, 0.05)
-  NameButton(row, 128, "GameFontHighlightSmall")
-  row.nameBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -2)
+  row.roleIcon = row:CreateTexture(nil, "ARTWORK")
+  row.roleIcon:SetSize(16, 16)
+  row.roleIcon:SetPoint("LEFT", row, "LEFT", C.role, 0)
+  NameButton(row, C.hist - C.name - 4, "GameFontHighlight")
+  row.nameBtn:SetPoint("LEFT", row, "LEFT", C.name, 0)
   row.history = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.history:Hide()
+  row.history:SetPoint("LEFT", row, "LEFT", C.hist, 0)
+  row.history:SetWidth(C.lang - C.hist - 4)
+  row.history:SetJustifyH("LEFT")
   LangButton(row)
-  row.langBtn:SetSize(24, 14)
-  row.langBtn:SetPoint("TOPLEFT", row, "TOPLEFT", 134, -4)
-  ns:RowWidgets(row, { star = 14, note = width - 256 })
-  row.stars:SetPoint("TOPLEFT", row, "TOPLEFT", 164, -4)
+  row.langBtn:SetSize(26, 16)
+  row.langBtn:SetPoint("LEFT", row, "LEFT", C.lang, 0)
+  ns:RowWidgets(row, { star = 15, note = width - C.note - 84 })
+  row.stars:SetPoint("LEFT", row, "LEFT", C.stars, 0)
   row.label:Hide()
-  row.note:SetPoint("TOPLEFT", row, "TOPLEFT", 252, -1)
+  row.note:SetPoint("LEFT", row, "LEFT", C.note + 6, 0)
+
+  -- Marken: zeigt, was gesetzt ist; Klick öffnet die Auswahl
+  row.marks = CreateFrame("Button", nil, row)
+  row.marks:SetSize(72, 18)
+  row.marks:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+  row.marks.bg = row.marks:CreateTexture(nil, "BACKGROUND")
+  row.marks.bg:SetAllPoints()
+  row.marks.bg:SetColorTexture(1, 1, 1, 0.07)
+  row.marks.text = row.marks:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.marks.text:SetPoint("CENTER")
+  row.marks:SetScript("OnClick", function(self) row:OpenMarks(self) end)
+  row.marks:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Markierungen")
+    local any = false
+    for _, tag in ipairs(ns.TAGS) do
+      if row.tags[tag.id] then
+        any = true
+        if tag.bad then GameTooltip:AddLine(tag.text, 1, 0.5, 0.5) else GameTooltip:AddLine(tag.text, 0.5, 1, 0.6) end
+      end
+    end
+    if not any then GameTooltip:AddLine("keine", 0.6, 0.6, 0.6) end
+    GameTooltip:AddLine("Klick: Markierungen wählen", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  row.marks:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return row
+end
+
+-- Welche Markierungen passen? Gute nur zur Rolle (ohne Rolle alle), schlechte und „Nett“ immer, gesetzte immer.
+function ns.TagFits(id, role, tags)
+  local own = ROLE_TAG[role or ""]
+  return not (id == "tank" or id == "heal" or id == "dd") or not own or id == own or (tags and tags[id]) and true or false
+end
+
+function RowMethods:ToggleTag(id)
+  self.tags[id] = (not self.tags[id]) or nil
+  for _, chip in ipairs(self.chips) do if chip.tagId == id then chip:SetOn(self.tags[id]) end end
+  self:UpdateMarks()
+  self:Changed()
+end
+
+function RowMethods:UpdateMarks()
+  if not self.marks then return end
+  local good, bad, first = 0, 0, nil
+  for _, tag in ipairs(ns.TAGS) do
+    if self.tags[tag.id] then
+      if tag.bad then bad = bad + 1 else good = good + 1 end
+      first = first or tag
+    end
+  end
+  local text
+  if good + bad == 0 then
+    text = "|cff777777Marken|r"
+  elseif good + bad == 1 then
+    text = (first.bad and "|cffff7777" or "|cff77ff99") .. first.short .. "|r"
+  else
+    text = ((good > 0) and ("|cff77ff99" .. good .. " gut|r ") or "") .. ((bad > 0) and ("|cffff7777" .. bad .. " schlecht|r") or "")
+  end
+  self.marks.text:SetText(text)
+end
+
+-- Menü mit Häkchen je passender Markierung (Blizzards MenuUtil); ohne MenuUtil das Profilfenster
+function RowMethods:OpenMarks(owner)
+  local row = self
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then
+    if ns.OpenEditor then ns:OpenEditor(row.info, row.player) end
+    return
+  end
+  MenuUtil.CreateContextMenu(owner, function(_, root)
+    root:CreateTitle("Markierungen")
+    for _, tag in ipairs(ns.TAGS) do
+      if ns.TagFits(tag.id, row.role, row.tags) then
+        root:CreateCheckbox((tag.bad and "|cffff8888" or "|cff88ff99") .. tag.text .. "|r",
+          function() return row.tags[tag.id] and true or false end,
+          function() row:ToggleTag(tag.id) end)
+      end
+    end
+  end)
 end
 
 -- Sterne, Notiz, Markierungen und Botenrabe-Hinweis anlegen (ohne Lage, außer innen).

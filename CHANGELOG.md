@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- **Ein Hauptfenster** mit Reitern unten: Gruppe · Chronik · Optionen. Ersetzt Gruppenfenster, Chronikfenster und
+  Einstellungsfenster. Feste Größe, verschiebbar, Position wird gemerkt.
+- **Gruppe-Reiter:** eine Zeile je Spieler, in der 5er-Gruppe wie im Raid: Rolle, Name, Vorgeschichte, Sprache,
+  Sterne, Notiz, Marken. Sortiert nach Tank, Heiler, Schaden; viele Spieler scrollen.
+- **Marken-Knopf:** zeigt gesetzte Markierungen, Klick öffnet die Auswahl (gute nur passend zur Rolle).
+- **Profil schmaler**, Markierungen umbrechen, Knopf „Testgruß“.
+- **Ab Werk still:** Botenrabe, Ignorieren bei 1 Stern und Wiedersehens-Flüstern sind aus (in den Optionen an).
+- **LFG - How It Should Be:** deine Bewertung von Anführer und Mitgliedern im Tooltip seiner Gruppenliste.
+- Minikartenknopf: Linksklick öffnet (in der Gruppe den Gruppe-Reiter), Rechtsklick die Optionen.
+
 ## 0.4.0
 
 - **Profilfenster** statt schmaler Leiste: Porträt, Name, Klasse wie im Charakterfenster. Darunter Bewertung,

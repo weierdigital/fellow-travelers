@@ -1,4 +1,5 @@
 """Verhalten des Addons: Identität, Chronik, Menü, Tooltip, Gruppenfinder, Gruppe, Fenster."""
+import re
 
 from conftest import FORBIDDEN, Addon, lua_sources
 
@@ -124,6 +125,8 @@ def test_secret_values_are_ignored(addon):
     assert any("nicht lesen" in m for m in addon.printed())
 
 
+RAVEN_ON = "ns:SetOpt('greetWhisper', true) ns:SetOpt('ignoreOneStar', true) ns:SetOpt('reunionWhisper', true) "
+GP = "local gp for _, f in ipairs(_frames) do if rawget(f, 'raidNote') then gp = f end end "
 EDITOR = "local ed for _, fr in ipairs(_frames) do if rawget(fr, 'isEditor') then ed = fr end end "
 
 
@@ -470,6 +473,7 @@ def leave_instance(addon):
 
 
 def test_raven_waits_for_leaving_the_dungeon(addon):
+    addon.run(RAVEN_ON)
     dungeon_group(addon)
     rate_group(addon, {"Brakk": 1, "Lia": 5})
     assert whispers(addon) == []
@@ -498,6 +502,7 @@ def test_raven_only_five_and_one_by_default(addon):
 
 
 def test_raven_mid_option_and_last_stars_count(addon):
+    addon.run(RAVEN_ON)
     addon.run("ns:SetOpt('greetMid', true)")
     addon.run(f"_units.party1 = {PARTY_B}")
     addon.run("ns:OpenEditor(ns:UnitInfo('party1'))")
@@ -512,6 +517,7 @@ def test_raven_mid_option_and_last_stars_count(addon):
 
 
 def test_raven_ignore_works_without_whisper(addon):
+    addon.run(RAVEN_ON)
     addon.run("ns:SetOpt('greetWhisper', false)")
     dungeon_group(addon)
     rate_group(addon, {"Brakk": 1, "Lia": 5})
@@ -579,6 +585,7 @@ def group_rows(addon):
 
 def test_ratings_in_dungeon_survive_reload_no_second_prompt():
     a = Addon()
+    a.run(RAVEN_ON)
     a.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     a.fire("GROUP_ROSTER_UPDATE")
     a.fire("PLAYER_ENTERING_WORLD")
@@ -612,6 +619,23 @@ def test_partly_rated_group_prompts_with_prefilled_stars():
     assert b.run("return #ns:Find('Lia-MirageRaceway').entries") == entries  # nichts doppelt
 
 
+def marks_menu(addon, row):
+    """Marken-Knopf klicken, Texte der angebotenen Markierungen (ohne Farbcodes) liefern."""
+    addon.run("MenuUtil = { CreateContextMenu = function(owner, gen) local m = _NewMenu() gen(owner, m) _lastMenu = m end }")
+    row.marks.Click(row.marks)
+    items = [i for i in addon.run("return _lastMenu")["items"].values() if i.kind == "check"]
+    return [re.sub(r"\|c\w{8}|\|r", "", i.text) for i in items]
+
+
+def toggle_mark(addon, row, text):
+    marks_menu(addon, row)
+    for i in addon.run("return _lastMenu")["items"].values():
+        if i.kind == "check" and text in i.text:
+            i.b()
+            return
+    raise AssertionError(text)
+
+
 def test_group_window_all_in_one(addon):
     # Lia kennen wir schon aus einem früheren Run
     addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 4 }}) _now = _now + 86400")
@@ -619,21 +643,19 @@ def test_group_window_all_in_one(addon):
     rows = {r.info.name: r for r in group_rows(addon)}
     assert set(rows) == {"Brakk", "Lia"}
     assert "neu" in rows["Brakk"].history.GetText(rows["Brakk"].history)
-    assert "zuletzt" in rows["Lia"].history.GetText(rows["Lia"].history)
-    # nur die passende gute Markierung zur Rolle: Brakk ist Tank, Lia Heilerin
-    shown = lambda r: {c.tagId for c in r.chips.values() if c._shown}
-    assert "tank" in shown(rows["Brakk"]) and "heal" not in shown(rows["Brakk"])
-    assert "heal" in shown(rows["Lia"]) and "tank" not in shown(rows["Lia"])
-    assert {"afk", "ninja", "toxisch", "leaver", "nett"} <= shown(rows["Brakk"])
+    assert "RaidTargetingIcon" in rows["Lia"].history.GetText(rows["Lia"].history)  # Sterne vom letzten Mal
+    # Marken-Menü: nur die passende gute Markierung zur Rolle (Brakk Tank, Lia Heilerin)
+    offered = lambda name: {t for t in marks_menu(addon, rows[name])}
+    assert "Guter Tank" in offered("Brakk") and "Guter Heiler" not in offered("Brakk")
+    assert "Guter Heiler" in offered("Lia") and "Guter Tank" not in offered("Lia")
+    assert {"Ninja-Looter", "AFK / passiv", "Toxisch", "Verlässt die Gruppe", "Freundlich / hilfsbereit"} <= offered("Brakk")
     # Sterne, Markierung und Notiz direkt in der Zeile, kein Zusatzfenster
     b = rows["Brakk"]
     b.stars.buttons[5].Click(b.stars.buttons[5])
-    assert "flüstern" in b.hint.text.GetText(b.hint.text)
-    chip = [c for c in b.chips.values() if c.tagId == "tank"][0]
-    chip.Click(chip)
+    toggle_mark(addon, b, "Guter Tank")
+    assert "Tank" in b.marks.text.GetText(b.marks.text)
     lia = rows["Lia"]
-    afk = [c for c in lia.chips.values() if c.tagId == "afk"][0]
-    afk.Click(afk)  # nur Markierung, keine Sterne
+    toggle_mark(addon, lia, "AFK / passiv")  # nur Markierung, keine Sterne
     lia.note.SetText(lia.note, "war kurz weg")
     addon.run("ns:SaveGroupRating()")
     e = addon.run("return ns:LastRating(ns:Find('Brakk-Everlook'))")
@@ -644,9 +666,8 @@ def test_group_window_all_in_one(addon):
     # wieder öffnen: alles vorbelegt, Markierung abwählen wird gespeichert
     addon.run("ns:OpenGroupRating(true)")
     rows = {r.info.name: r for r in group_rows(addon)}
-    chip = [c for c in rows["Brakk"].chips.values() if c.tagId == "tank"][0]
-    assert chip.on is True and rows["Brakk"].stars.value == 5
-    chip.Click(chip)
+    assert rows["Brakk"].tags.tank is True and rows["Brakk"].stars.value == 5
+    toggle_mark(addon, rows["Brakk"], "Guter Tank")
     addon.run("ns:SaveGroupRating()")
     assert addon.run("return ns:LastRating(ns:Find('Brakk-Everlook')).tags") is None
 
@@ -673,6 +694,7 @@ def test_chronik_filters(addon):
 
 
 def test_group_check_and_reunion(addon):
+    addon.run(RAVEN_ON)
     addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5, note = 'Top' }})")
     addon.run(f"_units.party1 = {PARTY_A} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 2 }}) _now = _now + 86400 wipe(ns.outbox)")
     # neue Gruppe mit beiden: ein Gruppen-Check, Wiedersehens-Flüstern an Lia
@@ -767,6 +789,7 @@ def test_profile_window_shows_log_of_earlier_meetings(addon):
 
 
 def test_raven_whispers_in_players_language(addon):
+    addon.run(RAVEN_ON)
     addon.run(f"_units.party1 = {PARTY_B} ns:SetLang(ns:Resolve(ns:UnitInfo('party1')), 'fr')")
     addon.run(f"_units.party2 = {PARTY_A} ns:SetLang(ns:Resolve(ns:UnitInfo('party2')), 'en')")
     addon.run("ns:RateInfo(ns:UnitInfo('party1'), { stars = 5 }) ns:RateInfo(ns:UnitInfo('party2'), { stars = 5 })")
@@ -777,6 +800,7 @@ def test_raven_whispers_in_players_language(addon):
 
 
 def test_reunion_whisper_in_players_language(addon):
+    addon.run(RAVEN_ON)
     addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5 }}) "
               "ns:SetLang(ns:Find('Lia-MirageRaceway'), 'fr') _now = _now + 86400 wipe(ns.outbox)")
     addon.run(f"_setGroup({{ {PARTY_B} }})")
@@ -848,6 +872,7 @@ def test_positive_texts_make_no_claims_about_the_run(addon):
 
 
 def test_profile_test_greeting_in_players_language(addon):
+    addon.run(RAVEN_ON)
     addon.run(f"_units.target = {PARTY_B}")
     open_from_menu(addon, "{ unit = 'target' }")
     addon.run(EDITOR + "ed.langs[3]:Click() ed.test:Click()")
@@ -877,10 +902,10 @@ def test_self_menu_opens_group_rating(addon):
     buttons[0].a()
     rows = group_rows(addon)
     assert {r.info.name for r in rows} == {"Brakk", "Lia"}
-    assert not any(r.compact for r in rows)  # Gruppe: große Zeilen mit Markierungen
+    assert all(r.compact for r in rows)  # eine Zeile je Spieler, auch in der 5er-Gruppe
 
 
-def test_raid_window_compact_two_columns_sorted_by_role(addon):
+def test_raid_window_sorted_by_role(addon):
     roles = ["DAMAGER"] * 8 + ["HEALER"] * 3 + ["TANK"] * 2
     units = ", ".join(f"{{ name = 'Mit{i:02d}', guid = 'Player-1-R{i:02d}', class = 'WARRIOR', level = 80, role = '{r}' }}"
                       for i, r in enumerate(roles))
@@ -891,13 +916,12 @@ def test_raid_window_compact_two_columns_sorted_by_role(addon):
     buttons[0].a()
     rows = group_rows(addon)
     assert len(rows) == 13 and all(r.compact for r in rows)
-    GW = "local gw for _, f in ipairs(_frames) do if rawget(f, 'active') then gw = f end end "
-    win = addon.run(GW + "return gw")
-    assert "Raid bewerten (13)" in win.title.GetText(win.title)
-    # Reihenfolge: Tanks, Heiler, Schaden; zwei Spalten
-    order = addon.run(GW + "local out = {} for i, r in ipairs(gw.active) do if r.info then out[i] = r.info.role end end return out")
+    main = addon.run("local m for _, f in ipairs(_frames) do if rawget(f, 'isMain') then m = f end end return m")
+    assert "Raid" in main.sub.GetText(main.sub) and "13 Spieler" in main.sub.GetText(main.sub)
+    # Reihenfolge: Tanks, Heiler, Schaden
+    order = addon.run(GP + "local out = {} for i, r in ipairs(gp.rows) do if r.info then out[i] = r.info.role end end return out")
     assert list(order.values()) == ["TANK"] * 2 + ["HEALER"] * 3 + ["DAMAGER"] * 8
-    assert not any(c._shown for r in rows for c in r.chips.values())  # Markierungen nur im Profilfenster
+    assert not any(c._shown for r in rows for c in r.chips.values())  # Markierungen über das Marken-Menü
     # Sterne und Sprache direkt in der Zeile, Speichern klappt
     r = [x for x in rows if x.info.name == "Mit11"][0]
     r.stars.buttons[4].Click(r.stars.buttons[4])
@@ -909,6 +933,7 @@ def test_raid_window_compact_two_columns_sorted_by_role(addon):
 
 
 def test_raid_never_whispers_automatically(addon):
+    addon.run(RAVEN_ON)
     units = ", ".join(f"{{ name = 'Mit{i:02d}', guid = 'Player-1-R{i:02d}', class = 'WARRIOR', level = 80, role = 'DAMAGER' }}"
                       for i in range(8))
     # Mit00 kennen wir mit 5 Sternen: im Raid kein Wiedersehens-Flüstern
@@ -927,6 +952,47 @@ def test_raid_never_whispers_automatically(addon):
     addon.run("ns:SaveGroupRating() _runTimers() _runTimers()")
     assert addon.run("return #_whispers") == 0
     assert addon.run("return ns:LastRating(ns:Find('Mit01-Everlook')).stars") == 5
-    GW = "local gw for _, f in ipairs(_frames) do if rawget(f, 'active') then gw = f end end "
-    assert addon.run(GW + "return gw.raidNote:IsShown() and not gw.greet:IsShown()")
+    assert addon.run(GP + "return gp.raidNote:IsShown() and not gp.greet:IsShown()")
     # Testgruß im Profilfenster bleibt erlaubt (von Hand)
+
+
+def test_defaults_whisper_nobody(addon):
+    # ab Werk: kein Botenrabe, kein Ignorieren, kein Wiedersehens-Flüstern
+    dungeon_group(addon)
+    rate_group(addon, {"Brakk": 1, "Lia": 5})
+    leave_instance(addon)
+    assert whispers(addon) == [] and addon.run("return _ignored['Brakk-Everlook']") is None
+
+
+def test_main_window_tabs(addon):
+    main = lambda: addon.run("local m for _, f in ipairs(_frames) do if rawget(f, 'isMain') then m = f end end return m")
+    addon.run("SlashCmdList.WEGGEFAEHRTEN('')")  # /wf: Chronik-Reiter
+    assert main().current == "chronik"
+    addon.run("ns:OpenSettings()")
+    assert main().current == "optionen"
+    checks = addon.run("local gp for _, f in ipairs(_frames) do if rawget(f, 'checks') and #rawget(f, 'checks') > 0 then gp = f end end return gp")
+    greet = [c for c in checks.checks.values() if c.item.key == "greetWhisper"][0]
+    assert greet.GetChecked(greet) is False
+    greet.SetChecked(greet, True)
+    greet.Click(greet)
+    assert addon.run("return ns:Opt('greetWhisper')") is True
+    # Rechtsklick auf den Minikartenknopf schaltet Optionen um, Linksklick ohne Gruppe zeigt die Chronik
+    addon.run("Weggefaehrten_OnCompartmentClick(nil, 'LeftButton')")
+    assert main().current == "chronik" and main()._shown
+
+
+def test_lfg_how_it_should_be_tooltip(addon):
+    addon.run("LFGEnhanced = { PopulateListingTooltip = function(tt, e) tt:SetText('Player location') return true end }")
+    addon.fire("ADDON_LOADED", "LFG - How It Should Be")
+    addon.run("ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway' }), { stars = 5, note = 'Top Heilerin' })")
+    addon.run("ns:Rate(ns:Resolve({ name = 'Brakk' }), { stars = 1, tags = { ninja = true } })")
+    tt = addon.run("local tt = _NewTooltip() local ok = LFGEnhanced.PopulateListingTooltip(tt, { isGroup = true, "
+                   "leader = { name = 'Lia-MirageRaceway' }, members = { { name = 'Lia-MirageRaceway', isLeader = true }, "
+                   "{ name = 'Brakk' }, { name = 'Fremd' } } }) tt.ok = ok return tt")
+    text = "\n".join(tt.lines.values())
+    assert tt.ok is True and text.startswith("Player location")  # Rückgabe des Addons bleibt
+    assert "Weggefährten" in text and "Lia" in text and "Leiter" in text and "Top Heilerin" in text
+    assert "Brakk" in text and "Ninja" in text and "Fremd" not in text
+    # niemand bekannt: nichts dazu
+    tt = addon.run("local tt = _NewTooltip() LFGEnhanced.PopulateListingTooltip(tt, { isGroup = false, name = 'Fremd' }) return tt")
+    assert list(tt.lines.values()) == ["Player location"]

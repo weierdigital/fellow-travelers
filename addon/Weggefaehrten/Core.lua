@@ -55,12 +55,12 @@ ns.DEFAULTS = {
   afterDungeon = true,  -- nach dem Dungeon das Bewertungsfenster zeigen
   logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
   chatStars = true,
-  greetWhisper = true,  -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua)
+  greetWhisper = false, -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua); ab Werk aus
   greetMid = false,     -- auch bei 2-4 Sternen flüstern (sonst nur 5 und 1)
-  ignoreOneStar = true, -- 1 Stern: nach dem Brief auf die Ignorierliste setzen
+  ignoreOneStar = false, -- 1 Stern: nach dem Brief auf die Ignorierliste setzen; ab Werk aus
   groupCheck = true,    -- beim Bilden einer Gruppe eine Zeile: wen kennst du hier? (Wiedersehen.lua)
   reunionNotice = true, -- grüne Meldung, wenn jemand mit 4-5 Sternen dazukommt
-  reunionWhisper = true, -- bei 5 Sternen kurz „wieder zusammen!“ flüstern     -- Sterne vor Chatnachrichten bewerteter Spieler
+  reunionWhisper = false, -- bei 5 Sternen kurz „wieder zusammen!“ flüstern; ab Werk aus
   pruneDays = 90,       -- unbewertete Spieler ohne Kontakt nach so vielen Tagen entfernen (0 = nie)
 }
 
@@ -497,24 +497,26 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
     ns.debug = not ns.debug
     ns:Print("Fehlermeldungen der Anbindungen " .. (ns.debug and "an" or "aus") .. ".")
   elseif cmd == "hilfe" or cmd == "help" then
-    ns:Print("/wf  Chronik öffnen · /wf <Name>  Spieler suchen · /wf gruppe  aktuelle Gruppe bewerten · /wf check  wen kennst du hier? · /wf optionen · /wf gruss  Briefe ansehen · /wf test  Selbsttest · /wf diag  Gruppenfinder untersuchen")
+    ns:Print("/wf  Fenster öffnen · /wf <Name>  Spieler suchen · /wf gruppe  aktuelle Gruppe bewerten · /wf check  wen kennst du hier? · /wf optionen · /wf gruss  Briefe ansehen · /wf test  Selbsttest · /wf diag  Gruppenfinder untersuchen")
     ns:Print("Rechtsklick auf ein Spielerporträt > Weggefährten: Sterne, Markierungen, Notiz.")
   else
     ns:OpenChronik(nil, msg ~= "" and msg or nil)
   end
 end
 
--- Addon-Knopf an der Minikarte (Addon-Fach): Linksklick Chronik, Rechtsklick Einstellungen
+-- Addon-Knopf an der Minikarte (Addon-Fach): Linksklick Hauptfenster (in der Gruppe: Gruppe), Rechtsklick Optionen
 function Weggefaehrten_OnCompartmentClick(_, button)
-  if button == "RightButton" then ns:OpenSettings() else ns:ToggleChronik() end
+  if button == "RightButton" then ns:ToggleMain("optionen") return end
+  ns:ScanGroup()
+  ns:ToggleMain((ns.session and #ns.session.order > 0) and "gruppe" or "chronik")
 end
 
 function Weggefaehrten_OnCompartmentEnter(_, frame)
   if not GameTooltip then return end
   GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
   GameTooltip:SetText("Weggefährten")
-  GameTooltip:AddLine("Linksklick: Chronik", 1, 1, 1)
-  GameTooltip:AddLine("Rechtsklick: Einstellungen", 1, 1, 1)
+  GameTooltip:AddLine("Linksklick: öffnen", 1, 1, 1)
+  GameTooltip:AddLine("Rechtsklick: Optionen", 1, 1, 1)
   if ns.session then GameTooltip:AddLine("/wf gruppe: aktuelle Gruppe bewerten", 0.7, 0.7, 0.7) end
   GameTooltip:Show()
 end

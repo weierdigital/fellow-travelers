@@ -1,5 +1,5 @@
--- Weggefährten: Einstellungen im Spielmenü (Esc > Optionen > AddOns > Weggefährten). Ohne Settings-API (ältere
--- Clients) öffnet /wf optionen dieselbe Seite als eigenes Fenster.
+-- Weggefährten: Einstellungen. Im Hauptfenster als Reiter „Optionen“ und im Spielmenü
+-- (Esc > Optionen > AddOns > Weggefährten).
 local _, ns = ...
 
 -- Was in den Einstellungen steht, in Gruppen. key = Option in ns.DEFAULTS
@@ -32,53 +32,60 @@ local SECTIONS = {
 }
 ns.SETTINGS = SECTIONS
 
-local panel = CreateFrame("Frame", "WeggefaehrtenSettings")
-panel.name = "Weggefährten"
-panel.checks = {}
-
-local function Build()
-  if panel.built then return end
-  panel.built = true
-  local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
-  title:SetText("Weggefährten")
-  local sub = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+-- Dieselben Häkchen an zwei Orten: im Optionen-Reiter des Hauptfensters und im Spielmenü
+-- (Esc > Optionen > AddOns > Weggefährten). Beide lesen beim Zeigen den aktuellen Stand.
+local function BuildInto(f, withTitle)
+  f.checks = {}
+  local y = -8
+  if withTitle then
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
+    title:SetText("Weggefährten")
+    y = -48
+  end
+  local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  sub:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
   sub:SetText("Deine eigenen Sterne, Markierungen und Notizen zu Mitspielern. Alles bleibt auf deinem Rechner.")
-  local y = -64
+  y = y - 24
   for _, sec in ipairs(SECTIONS) do
-    local head = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    head:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, y)
+    local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    head:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
     head:SetText(sec.title)
     y = y - 22
     for _, item in ipairs(sec.items) do
-      local c = ns:Check(panel, item.text, function(on)
+      local c = ns:Check(f, item.text, function(on)
         if item.set then item.set(on) else ns:SetOpt(item.key, on) end
       end)
-      c:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, y)
+      c:SetPoint("TOPLEFT", f, "TOPLEFT", 20, y)
       c.item = item
-      panel.checks[#panel.checks + 1] = c
-      y = y - 26
+      f.checks[#f.checks + 1] = c
+      y = y - 24
     end
-    y = y - 10
+    y = y - 8
   end
-  panel.chronik = ns:Button(panel, "Chronik öffnen", 130, function() ns:OpenChronik() end)
-  panel.chronik:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, y - 4)
-  panel.help = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  panel.help:SetPoint("LEFT", panel.chronik, "RIGHT", 12, 0)
-  panel.help:SetText("/wf  Chronik · /wf gruppe  Gruppe bewerten · /wf check  Gruppen-Check · /wf gruss  Beispiele")
+  f.help = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  f.help:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y - 4)
+  f.help:SetText("/wf  Fenster · /wf gruppe  Gruppe bewerten · /wf check  Gruppen-Check · /wf <Name>  suchen")
 end
 
-local function Refresh()
-  Build()
-  for _, c in ipairs(panel.checks) do
+local function RefreshChecks(f)
+  for _, c in ipairs(f.checks or {}) do
     local item = c.item
     local on
     if item.get then on = item.get() else on = ns:Opt(item.key) end
     c:SetChecked(on and true or false)
   end
 end
-panel:SetScript("OnShow", Refresh)
+
+ns:AddTab("optionen", "Optionen", function(f) BuildInto(f, false) end, RefreshChecks)
+
+-- Spielmenü
+local panel = CreateFrame("Frame", "WeggefaehrtenSettings")
+panel.name = "Weggefährten"
+panel:SetScript("OnShow", function(self)
+  if not self.built then self.built = true BuildInto(self, true) end
+  RefreshChecks(self)
+end)
 
 if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
   local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
@@ -86,35 +93,8 @@ if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOn
   ns.settingsCategory = category
 elseif InterfaceOptions_AddCategory then
   InterfaceOptions_AddCategory(panel)
-  ns.settingsLegacy = true
-end
-
--- Eigenes Fenster, falls das Spielmenü nicht geht (alter Client, im Kampf gesperrt)
-local standalone
-local function ShowStandalone()
-  if not standalone then
-    standalone = ns:Window("WeggefaehrtenSettingsWindow", 560, 470, "Weggefährten: Einstellungen")
-    panel:SetParent(standalone)
-    panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", standalone, "TOPLEFT", 4, -20)
-    panel:SetPoint("BOTTOMRIGHT", standalone, "BOTTOMRIGHT", -4, 4)
-  end
-  standalone:Show()
-  panel:Show()
-  Refresh()
 end
 
 function ns:OpenSettings()
-  if InCombatLockdown and InCombatLockdown() then
-    ShowStandalone()
-    return
-  end
-  if ns.settingsCategory and Settings.OpenToCategory then
-    local ok = pcall(Settings.OpenToCategory, ns.settingsCategory:GetID())
-    if ok then return end
-  elseif ns.settingsLegacy and InterfaceOptionsFrame_OpenToCategory then
-    InterfaceOptionsFrame_OpenToCategory(panel)
-    return
-  end
-  ShowStandalone()
+  ns:ShowTab("optionen")
 end

@@ -19,7 +19,8 @@ Alles bleibt auf deinem Rechner. Es werden keine Daten an andere Spieler oder Se
 - **Wiedersehen und Warnung:** Grüne Meldung, wenn ein Liebling dazukommt. Raidwarnung, wenn jemand mit 1-2 Sternen
   beitritt oder dich einlädt.
 - **Sterne im Chat und im Gruppenfinder** vor bewerteten Spielern.
-- **Botenrabe (optional):** Nach deiner Bewertung ein kurzes, freundliches Flüstern bei 5 Sternen, ein höfliches bei
+- **Mit „LFG - How It Should Be“:** deine Bewertung im Tooltip seiner Gruppenliste.
+- **Botenrabe (optional, ab Werk aus):** Nach deiner Bewertung ein kurzes, freundliches Flüstern bei 5 Sternen, ein höfliches bei
   1 Stern. Im Dungeon erst nach dem Verlassen. 1 Stern kann den Spieler auf deine Ignorierliste setzen.
 - **Sprache je Spieler:** Deutsch, Englisch oder Französisch. Der Botenrabe flüstert in dieser Sprache, sie bleibt
   für alle weiteren Treffen gespeichert.
@@ -28,9 +29,9 @@ Alles bleibt auf deinem Rechner. Es werden keine Daten an andere Spieler oder Se
 
 | Was | Wie |
 |---|---|
-| Chronik | `/wf` oder Linksklick auf den Addon-Knopf an der Minikarte |
-| Einstellungen | Rechtsklick auf den Addon-Knopf, `/wf optionen` oder Esc > Optionen > AddOns |
-| Gruppe bewerten | kommt nach dem Dungeon von selbst, sonst `/wf gruppe` |
+| Hauptfenster (Gruppe · Chronik · Optionen) | `/wf` oder Linksklick auf den Addon-Knopf an der Minikarte |
+| Optionen | Rechtsklick auf den Addon-Knopf, `/wf optionen` oder Esc > Optionen > AddOns |
+| Gruppe bewerten | kommt nach dem Dungeon von selbst, sonst Rechtsklick auf dich selbst oder `/wf gruppe` |
 | Gruppen-Check | `/wf check` |
 | Spieler suchen | `/wf <Name>` |
 | Beispiel-Flüstern ansehen | `/wf gruss` (nur für dich sichtbar) |

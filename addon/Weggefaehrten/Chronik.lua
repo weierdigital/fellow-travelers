@@ -1,7 +1,8 @@
--- Weggefährten: Chronik-Fenster. Links alle Spieler (Suche), rechts die Zeitleiste des gewählten Spielers.
+-- Weggefährten: Chronik-Reiter im Hauptfenster. Links alle Spieler (Suche, Filter), rechts die Zeitleiste des
+-- gewählten Spielers.
 local _, ns = ...
 
-local LIST_ROWS = 18
+local LIST_ROWS = 17
 local win
 
 -- Filter der Liste: Reiter über der Liste
@@ -170,7 +171,7 @@ local function RefreshDetail()
 end
 
 function ns:RefreshChronik()
-  if not (win and win:IsShown()) then return end
+  if not (win and win:IsShown() and ns:CurrentTab() == "chronik") then return end
   RefreshList()
   RefreshDetail()
 end
@@ -181,13 +182,13 @@ function ns:OnChanged()
 end
 
 -- Aufbau --------------------------------------------------------------------------------------------
-local function Build()
-  local f = ns:Window("WeggefaehrtenChronik", 720, 540, "Weggefährten: Chronik")
+local function Build(f)
+  win = f
   f.entryRows = {}
 
   f.search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
   f.search:SetSize(170, 20)
-  f.search:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -32)
+  f.search:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -4)
   f.search:SetAutoFocus(false)
   f.search:SetScript("OnTextChanged", function() f.offset = 0 RefreshList() end)
   f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -200,7 +201,7 @@ local function Build()
     local tab = CreateFrame("Button", nil, f)
     tab.mode = m.id
     tab:SetSize(54, 18)
-    tab:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (i - 1) * 56, -58)
+    tab:SetPoint("TOPLEFT", f, "TOPLEFT", 4 + (i - 1) * 56, -30)
     tab.bg = tab:CreateTexture(nil, "BACKGROUND")
     tab.bg:SetAllPoints()
     tab.text = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -225,7 +226,7 @@ local function Build()
   for i = 1, LIST_ROWS do
     local row = CreateFrame("Button", nil, f)
     row:SetSize(220, 20)
-    row:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -82 - (i - 1) * 21)
+    row:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -54 - (i - 1) * 21)
     row.sel = row:CreateTexture(nil, "BACKGROUND")
     row.sel:SetAllPoints()
     row.sel:SetColorTexture(0.2, 0.5, 0.8, 0.35)
@@ -242,7 +243,7 @@ local function Build()
     f.rows[i] = row
   end
   f.count = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.count:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -82 - LIST_ROWS * 21 - 4)
+  f.count:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -54 - LIST_ROWS * 21 - 4)
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(_, delta)
     local maxOffset = math.max(0, #(f.list or {}) - LIST_ROWS)
@@ -252,15 +253,15 @@ local function Build()
 
   -- rechte Seite
   f.who = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  f.who:SetPoint("TOPLEFT", f, "TOPLEFT", 250, -34)
+  f.who:SetPoint("TOPLEFT", f, "TOPLEFT", 244, -6)
   f.facts = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.facts:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -6)
-  f.facts:SetWidth(450)
+  f.facts:SetWidth(440)
   f.facts:SetJustifyH("LEFT")
 
   f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-  f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 250, -80)
-  f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 46)
+  f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 244, -54)
+  f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -28, 40)
   f.scrollChild = CreateFrame("Frame", nil, f.scroll)
   f.scrollChild:SetSize(430, 10)
   f.scroll:SetScrollChild(f.scrollChild)
@@ -271,23 +272,19 @@ local function Build()
   f.timeline:SetSpacing(2)
 
   f.rate = ns:Button(f, "Profil / Bewerten", 130, function() if win.selected then ns:OpenEditor(nil, win.selected) end end)
-  f.rate:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 250, 14)
+  f.rate:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 244, 8)
   f.delete = ns:Button(f, "Spieler löschen", 120, function()
     if win.selected then StaticPopup_Show("WEGGEFAEHRTEN_DELETE", ns.ShortName(win.selected.name), nil, win.selected) end
   end)
   f.delete:SetPoint("LEFT", f.rate, "RIGHT", 8, 0)
-  f.group = ns:Button(f, "Gruppe bewerten", 130, function() ns:OpenGroupRating(true) end)
-  f.group:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
-  -- Optionen stehen im Spielmenü (Esc > Optionen > AddOns > Weggefährten), hier nur der Weg dorthin
-  f.settings = ns:Button(f, "Einstellungen", 110, function() ns:OpenSettings() end)
-  f.settings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
-
-  f:SetScript("OnShow", function()
-    RefreshList()
-    RefreshDetail()
-  end)
   return f
 end
+
+ns:AddTab("chronik", "Chronik", Build, function()
+  RefreshList()
+  RefreshDetail()
+  ns:SetSubtitle(#ns:ChronikPlayers("", "recent") .. " Spieler in der Chronik")
+end)
 
 -- Nur eigene Schlüssel eintragen. Die Tabelle selbst nie neu zuweisen (auch nicht „= StaticPopupDialogs or {}“):
 -- das verseucht (Taint) Blizzards Popups, z. B. die Gruppeneinladung, und WoW blockt dann das Addon.
@@ -310,7 +307,7 @@ StaticPopupDialogs.WEGGEFAEHRTEN_DELETE_ENTRY = {
 -- p: Spieler vorwählen; search: Suchtext
 function ns:OpenChronik(p, search)
   if not ns.db then return end
-  win = win or Build()
+  ns:ShowTab("chronik")
   if search then
     win.search:SetText(search)
     mode = "recent"
@@ -320,9 +317,9 @@ function ns:OpenChronik(p, search)
     if not Matches(ns:Summary(p), mode) then mode = "recent" end
   end
   win.offset = 0
-  if win:IsShown() then ns:RefreshChronik() else win:Show() end
+  ns:RefreshChronik()
 end
 
 function ns:ToggleChronik()
-  if win and win:IsShown() then win:Hide() else ns:OpenChronik() end
+  ns:ToggleMain("chronik")
 end
