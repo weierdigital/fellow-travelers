@@ -316,7 +316,6 @@ local function RatedCount(s)
   end
   return n, total
 end
-ns.RatedCount = RatedCount
 
 -- Gemeinsamer Boss: alle, die gerade dabei sind, zählen als bewertbar
 ns:On("ENCOUNTER_END", function(_, _, _, _, success)
@@ -343,7 +342,6 @@ local function PromptAfterDungeon()
   if total == 0 or rated >= total then return end -- niemand lange genug dabei oder alle schon bewertet
   ns:OpenGroupRating(false)
 end
-ns.PromptAfterDungeon = PromptAfterDungeon
 
 ns:On("GROUP_ROSTER_UPDATE", function() ns:ScanGroup() ns:CheckKick() end)
 ns:On("PLAYER_ENTERING_WORLD", function()

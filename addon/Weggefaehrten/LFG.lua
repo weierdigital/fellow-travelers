@@ -33,8 +33,6 @@ local function Names(entry)
   return out
 end
 
-ns.LFGNames = Names
-
 -- Zeilen für den Tooltip; true, wenn etwas hinzukam
 function ns:AddLFGLines(tooltip, entry)
   if not (tooltip and tooltip.AddLine and type(entry) == "table") then return false end

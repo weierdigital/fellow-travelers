@@ -398,8 +398,6 @@ local function BuildEditor()
   return f
 end
 
-ns.SaveEditor = function() if editor then editor.row:Save() end end
-
 -- Nach Änderungen (Chronik, Löschen): Verlauf und Kopf neu zeichnen
 function ns:RefreshEditor()
   if not (editor and editor:IsShown()) then return end

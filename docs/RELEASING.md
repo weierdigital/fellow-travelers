@@ -11,7 +11,7 @@ The ground rules for every update, so releases stay clean and boring.
 | CurseForge | project ID **1842910**, game version **WoW Forever 1.60.1** |
 | Upload automation | `.github/workflows/release.yml`, runs on tags `v*` |
 | Secrets (GitHub > Settings > Secrets and variables > Actions) | secret `CF_API_TOKEN`; variables `CF_PROJECT_ID` = `1842910`, `CF_GAME_VERSIONS` = `[17314]` (WoW Forever 1.60.1) |
-| Store page text, logo, images | `docs/curseforge/` (images at most 849 px wide) |
+| Store page text, logo, images | `docs/curseforge/` (images at most 849 px wide; `social-preview.png` is the GitHub link preview, uploaded under Settings > General) |
 
 ## Version numbers
 

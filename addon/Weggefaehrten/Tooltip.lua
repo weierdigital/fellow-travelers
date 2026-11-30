@@ -40,16 +40,6 @@ function ns:AddTooltipLines(tt, p, label)
   return true
 end
 
-function ns:AddTooltipForName(tt, fullOrName, label)
-  local full = ns.FullName(fullOrName)
-  local p = full and ns:Find(full)
-  if p and ns:AddTooltipLines(tt, p, label) then
-    tt:Show()
-    return true
-  end
-  return false
-end
-
 -- Spieler-Tooltips (Maus über Spieler, Porträts, Gruppenfenster)
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)

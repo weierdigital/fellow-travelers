@@ -39,7 +39,6 @@ local SECTIONS = {
       end },
   } },
 }
-ns.SETTINGS = SECTIONS
 
 -- Gewählte Sprache markieren; „Jetzt neu laden“, sobald sie von der laufenden abweicht
 RefreshUILang = function(f)
@@ -183,7 +182,6 @@ end)
 if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
   local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
   Settings.RegisterAddOnCategory(category)
-  ns.settingsCategory = category
 elseif InterfaceOptions_AddCategory then
   InterfaceOptions_AddCategory(panel)
 end

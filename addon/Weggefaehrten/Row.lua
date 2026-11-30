@@ -6,7 +6,6 @@
 local _, ns = ...
 local L = ns.L
 
-ns.ROW_H = 48
 local CHIP_W = 52
 local ROLE_TAG = { TANK = "tank", HEALER = "heal", DAMAGER = "dd" }
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }

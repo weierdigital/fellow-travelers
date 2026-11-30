@@ -384,6 +384,3 @@ function ns:OpenChronik(p, search)
   ns:RefreshChronik()
 end
 
-function ns:ToggleChronik()
-  ns:ToggleMain("chronik")
-end

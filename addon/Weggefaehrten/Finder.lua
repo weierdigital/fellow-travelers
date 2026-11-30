@@ -201,7 +201,6 @@ local function ForEachEntry(fn)
   end
   return n
 end
-ns.ForEachFinderEntry = ForEachEntry
 
 local poll = CreateFrame("Frame")
 local elapsed = 0
