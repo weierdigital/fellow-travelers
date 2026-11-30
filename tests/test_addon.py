@@ -263,6 +263,7 @@ def test_no_meetings_when_disabled(addon):
 
 
 def test_after_dungeon_window_includes_leavers_and_saves(addon):
+    addon.run("ns:SetOpt('afterDungeon', true)")  # ab Werk aus
     addon.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     addon.fire("GROUP_ROSTER_UPDATE")
     addon.fire("PLAYER_ENTERING_WORLD")
@@ -586,6 +587,7 @@ def group_rows(addon):
 
 def test_ratings_in_dungeon_survive_reload_no_second_prompt():
     a = Addon()
+    a.run("ns:SetOpt('afterDungeon', true)")
     a.run(RAVEN_ON)
     a.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     a.fire("GROUP_ROSTER_UPDATE")
@@ -606,6 +608,7 @@ def test_ratings_in_dungeon_survive_reload_no_second_prompt():
 
 def test_partly_rated_group_prompts_with_prefilled_stars():
     a = Addon()
+    a.run("ns:SetOpt('afterDungeon', true)")
     a.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     a.fire("GROUP_ROSTER_UPDATE")
     a.fire("PLAYER_ENTERING_WORLD")
@@ -1101,6 +1104,7 @@ def raid_of(addon, n, leader=0, extra=""):
 
 
 def test_bad_player_joins_raid_asks_before_telling_leader(addon):
+    addon.run("ns:SetOpt('tellLeader', true)")  # ab Werk aus
     addon.run("_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
               "ns:Rate(ns:Resolve({ name = 'Mit03', guid = 'Player-1-R03' }), { stars = 1, tags = { ninja = true } })")
     raid_of(addon, 8, leader=0)
@@ -1293,3 +1297,66 @@ def test_demo_group_with_empty_realm():
     a = Addon(saved="function GetNormalizedRealmName() return nil end function GetRealmName() return '' end")
     a.g.SlashCmdList.WEGGEFAEHRTEN("demo")
     assert {r.info.name for r in group_rows(a)} == {"Brakka", "Liandra", "Vexmora", "Torvik", "Grimzag"}
+
+
+CIRCLE_STUBS = ("function UnitIsInMyGuild(u) return _units[u] ~= nil and _units[u].guild == true end "
+                "C_FriendList.IsFriend = function(g) return g == 'Player-2-000000C2' end "
+                "C_BattleNet = { GetAccountInfoByGUID = function(g) "
+                "  if g == 'Player-1-ALT1' or g == 'Player-1-ALT2' then return { battleTag = 'Kumpel#1234' } end end } ")
+GUILDIE = "{ name = 'Gildi', guid = 'Player-1-G1', class = 'WARRIOR', level = 50, role = 'DAMAGER', guild = true }"
+
+
+def test_guild_and_friends_are_left_out(addon):
+    addon.run(RAVEN_ON + CIRCLE_STUBS + "_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
+              "ns:Rate(ns:Resolve({ name = 'Gildi', guid = 'Player-1-G1' }), { stars = 1 }) _runTimers() _whispers = {}")
+    addon.run(f"_now = _now + 99999 _setGroup({{ {PARTY_A}, {PARTY_B}, {GUILDIE} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    # Gildi (Gilde, 1 Stern): keine Warnung, kein Ton; Lia (Freundin): kein Treffen in der Chronik
+    assert not any("Gildi" in m and "Achtung" in m for m in addon.printed())
+    assert addon.run("return #_sounds") == 0
+    assert addon.run("return ns:Find('Lia-MirageRaceway')") is None
+    addon.run("ns:OpenGroupRating(false)")
+    assert {r.info.name for r in group_rows(addon)} == {"Brakk"}  # nur wer nicht zum Kreis gehört
+    # mit Option wieder dabei
+    addon.run("ns:SetOpt('rateCircle', true) ns:OpenGroupRating(false)")
+    rows = {r.info.name: r for r in group_rows(addon)}
+    assert set(rows) == {"Brakk", "Lia", "Gildi"}
+    # Botenrabe schreibt Freunden nicht
+    r = rows["Lia"]
+    r.stars.buttons[5].Click(r.stars.buttons[5])
+    leave_instance(addon)
+    addon.run("ns:SaveGroupRating() _runTimers() _runTimers()")
+    assert [w for w in whispers(addon) if w["target"] == "Lia-MirageRaceway"] == []
+
+
+def test_alts_of_battlenet_friends(addon):
+    addon.run(CIRCLE_STUBS + "_units.target = { name = 'Haupt', guid = 'Player-1-ALT1', class = 'MAGE', level = 50 } "
+              "ns:Rate(ns:Resolve(ns:UnitInfo('target')), { stars = 5 }) "
+              "_units.target = { name = 'Twink', guid = 'Player-1-ALT2', class = 'ROGUE', level = 20 } "
+              "ns:Resolve(ns:UnitInfo('target')) "
+              "ns:Resolve({ name = 'Fremd', guid = 'Player-1-X' })")
+    alts = addon.run("local o = {} for _, p in ipairs(ns:AltsOf(ns:Find('Twink-Everlook'))) do o[#o+1] = p.name end return o")
+    assert list(alts.values()) == ["Haupt-Everlook"]
+    assert addon.run("return #ns:AltsOf(ns:Find('Fremd-Everlook'))") == 0
+    tt = addon.run("local tt = _NewTooltip() ns:AddTooltipLines(tt, ns:Find('Haupt-Everlook')) return tt")
+    assert any("gleicher Spieler: Twink" in l for l in tt.lines.values())
+
+
+def test_quiet_defaults_and_tips():
+    a = Addon()
+    assert sum("Willkommen" in m for m in a.printed()) == 1
+    # nach dem Dungeon: kein Fenster, nur ein Tipp, höchstens dreimal
+    for i in range(4):
+        a.run(f"_now = _now + 99999 ns.session = nil ns.lastSession = nil _setGroup({{ {PARTY_A} }}) "
+              "_instance = { true, 'party', 'Die Todesminen' }")
+        a.fire("GROUP_ROSTER_UPDATE")
+        a.fire("PLAYER_ENTERING_WORLD")
+        a.fire("LFG_COMPLETION_REWARD")
+        a.run("_runTimers() _setGroup({})")
+        a.fire("GROUP_ROSTER_UPDATE")
+    assert len(group_rows(a)) == 0  # kein Fenster
+    assert sum("Gruppe bewerten" in m and "Tipp" in m for m in a.printed()) == 3
+    # erste Bewertung: ein Tipp, nur einmal
+    a.run("ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway' }), { stars = 4 }) ns:Rate(ns:Resolve({ name = 'Mia' }), { stars = 3 })")
+    assert sum("Tooltip" in m and "Tipp" in m for m in a.printed()) == 1
+    assert a.run("return ns:Opt('tellLeader')") is False and a.run("return ns:Opt('greetWhisper')") is False

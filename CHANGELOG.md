@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0
+
+- **Guild and friends are left out:** guild members, WoW friends and Battle.net friends no longer show up for rating
+  in the Group tab, and they trigger no sounds, warnings, reunion lines, raven whispers or chronicle entries. You can
+  still rate them by right-click. Option: *Also rate guild members and friends in the group tab*.
+- **Alts of Battle.net friends** are recognized automatically: tooltip and profile show "same player: …".
+- **Quiet by default:** no window pops up after a dungeon any more; instead a short chat tip the first three times.
+  Turn the window back on under Options. The raid-leader heads-up is now off by default.
+- **Gentle start:** one-time tips after the first dungeon and the first rating.
+- Documentation on GitHub is now in English.
+
 ## 0.8.1
 
 - Fix: the tooltip in Blizzard's group finder now also finds rated leaders whose character was already known by

@@ -44,7 +44,7 @@ function ns:GroupCheck(s, manual)
   local known, sum, fav, avoid = 0, 0, {}, {}
   for _, key in ipairs(s.order) do
     local info = s.members[key]
-    local p = info and ns:Find(ns.FullName(info.name, info.realm), info.guid)
+    local p = info and not info.circle and ns:Find(ns.FullName(info.name, info.realm), info.guid)
     local st = p and ns:Summary(p).stars
     if st then
       known = known + 1

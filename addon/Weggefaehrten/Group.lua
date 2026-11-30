@@ -179,9 +179,11 @@ function ns:ScanGroup()
       s.members[key] = info
       s.order[#s.order + 1] = key
       local p = ns:Find(full, info.guid)
-      if p and ns:Opt("warnJoin") then ns:Warn(p, info) end
-      if p and ns.OnMemberJoined then ns:OnMemberJoined(p, s) end
-      if logMeetings then
+      if info.bnet and p then p.bnet = info.bnet end
+      -- Gilde und Freunde: kein Ton, keine Warnung, kein Wiedersehen, kein Treffen in der Chronik
+      if p and not info.circle and ns:Opt("warnJoin") then ns:Warn(p, info) end
+      if p and not info.circle and ns.OnMemberJoined then ns:OnMemberJoined(p, s) end
+      if logMeetings and not info.circle then
         p = ns:Resolve(info)
         if p and not s.meet[p.id] then s.meet[p.id] = ns:AddMeeting(p, info, s.instance) end
       end
@@ -189,6 +191,7 @@ function ns:ScanGroup()
       local known = s.members[key]
       known.level = info.level or known.level
       known.role = info.role or known.role
+      known.circle = info.circle or known.circle
       known.left, known.early = nil, nil -- wieder da
     end
   end
@@ -290,6 +293,10 @@ local SessionRating
 -- Schon bewertete bleiben immer sichtbar (zum Ändern).
 ns.MIN_TOGETHER = 5 * 60
 function ns:Eligible(m, s)
+  if m.circle and not ns:Opt("rateCircle") then -- Gilde und Freunde nur, wenn gewünscht (oder schon bewertet)
+    local p = ns:Find(ns.FullName(m.name, m.realm), m.guid)
+    return SessionRating(p, s) ~= nil
+  end
   if not m.joined or m.boss then return true end
   if ((m.left or time()) - m.joined) >= ns.MIN_TOGETHER then return true end
   local p = ns:Find(ns.FullName(m.name, m.realm), m.guid)
@@ -319,9 +326,17 @@ ns:On("ENCOUNTER_END", function(_, _, _, _, success)
 end)
 
 local function PromptAfterDungeon()
-  if not ns:Opt("afterDungeon") then return end
   local s = ns.session or ns.lastSession
   if not s or s.prompted or #s.order == 0 then return end
+  if not ns:Opt("afterDungeon") then
+    -- ab Werk kein Fenster: die ersten drei Male ein kurzer Tipp im Chat
+    local rated, total = RatedCount(s)
+    if total > 0 and rated < total then
+      s.prompted = true
+      ns:Hint("afterDungeon", L["Rate your group: right-click your own portrait > Rate group, or type /wf group."], 3)
+    end
+    return
+  end
   if InCombatLockdown and InCombatLockdown() then ns.promptAfterCombat = true return end
   s.prompted = true
   local rated, total = RatedCount(s)

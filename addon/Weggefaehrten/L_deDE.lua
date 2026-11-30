@@ -200,4 +200,9 @@ ns.LOCALES.deDE = {
   ["%d of %d rated"] = "%d von %d bewertet",
   ["Earlier groups (24 h)"] = "Frühere Gruppen (24 Std.)",
   ["left early"] = "früh weg",
+  ["Tip:"] = "Tipp:",
+  ["Your ratings now show in tooltips, in chat and in the group finder. /wf opens the chronicle."] = "Deine Bewertungen erscheinen jetzt im Tooltip, im Chat und im Gruppenfinder. /wf öffnet die Chronik.",
+  ["Rate your group: right-click your own portrait > Rate group, or type /wf group."] = "Gruppe bewerten: Rechtsklick auf dein eigenes Porträt > Gruppe bewerten, oder /wf gruppe.",
+  ["same player: %s"] = "gleicher Spieler: %s",
+  ["Also rate guild members and friends in the group tab"] = "Gilde und Freunde auch im Gruppe-Reiter bewerten",
 }

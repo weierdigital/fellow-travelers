@@ -50,6 +50,11 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     Dungeon vor `s.done` (Abschluss oder Verlassen); nur Hinweis, nie automatisch markiert.
     Die Gruppe (`ns.session`) übersteht `/reload`: bei `PLAYER_LOGOUT` nach `db.group`, beim Laden zurück, wenn ein
     Mitspieler wieder da ist (max. 3 h). Nach dem Dungeon fragt es nur, wenn noch jemand unbewertet ist.
+  - **Dein Kreis** (`info.circle` aus `ns:CircleOf`: Gilde, WoW-Freund, Battle.net-Freund): nicht im Gruppe-Reiter
+    (außer Option `rateCircle`), keine Warnung, kein Ton, kein Wiedersehen, kein Treffen, kein Brief, nicht im
+    Gruppen-Check. Twinks nur bei Battle.net-Freunden über `p.bnet` (BattleTag), `ns:AltsOf`.
+  - **Einfache Standards:** kein Fenster nach dem Dungeon (`afterDungeon` aus), Raidleiter-Rückfrage aus; einmalige
+    Tipps über `ns:Hint(id, text, max)` (`db.hints`).
   - `Gruss.lua`: Botenrabe. Jede Sterne-Bewertung über `ns:Rate` legt einen Brief in `ns.outbox` (neuester Stand je
     Spieler); geflüstert wird beim Schließen des Editors/„Speichern“ im Gruppenfenster (spätestens nach 20 s), in einer
     Instanz erst nach dem Verlassen, im Kampf danach. Standard nur bei 5 und 1 Stern (`greetMid` für 2-4).
@@ -97,10 +102,12 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
 
 ## Veröffentlichen
 
-- Version in der TOC und Abschnitt in `CHANGELOG.md` erhöhen, Tag `v<Version>` pushen: `release.yml` testet, baut
-  `dist/Weggefaehrten-<Version>.zip` (`tools/build.py`, prüft auch TOC gegen Dateien), GitHub-Release, optional
-  CurseForge-Upload (`CF_API_TOKEN`, `CF_PROJECT_ID`, `CF_GAME_VERSIONS`). Neue Lua-Datei immer in die TOC.
-- `README.md` ist zugleich die Projektbeschreibung für CurseForge.
+- **Immer nach `docs/RELEASING.md`** (englisch): Versionsregeln, Reihenfolge, Prüfung, Fehlerfall. Kurz: Tests grün,
+  im Spiel prüfen, CHANGELOG-Abschnitt auf Englisch, Version in der TOC, Commit + Push, dann Tag `vX.Y.Z` pushen;
+  `release.yml` baut, legt das GitHub-Release an und lädt zu CurseForge (Projekt 1842910, Forever 1.60.1).
+  Nie zusätzlich von Hand hochladen. Neue Lua-Datei immer in die TOC.
+- Doku auf GitHub englisch (README, CHANGELOG, docs/); diese Datei bleibt deutsch. Pläne in `docs/ROADMAP.md`.
+- Texte für die CurseForge-Seite: `docs/curseforge/` (Bilder höchstens 849 px breit, nur Beispieldaten).
 
 ## Testen
 

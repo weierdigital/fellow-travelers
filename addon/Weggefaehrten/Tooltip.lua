@@ -30,6 +30,12 @@ function ns:AddTooltipLines(tt, p, label)
   if last then hist[#hist + 1] = L["last %s"]:format(Date(last.t)) .. (last.zone and (", " .. last.zone) or "") end
   if p.old and #p.old > 0 then hist[#hist + 1] = L["formerly: "] .. ns.ShortName(p.old[#p.old]) end
   if p.lang then hist[#hist + 1] = L["speaks %s"]:format(ns.LANG_BY_ID[ns.Lang(p)].name) end
+  local alts = ns:AltsOf(p)
+  if #alts > 0 then
+    local names = {}
+    for i, o in ipairs(alts) do if i <= 4 then names[#names + 1] = ns.ShortName(o.name) end end
+    hist[#hist + 1] = L["same player: %s"]:format(table.concat(names, ", "))
+  end
   if #hist > 0 then tt:AddLine(table.concat(hist, " · "), 0.6, 0.6, 0.6, true) end
   return true
 end

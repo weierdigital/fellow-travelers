@@ -200,4 +200,9 @@ ns.LOCALES.frFR = {
   ["Earlier groups (24 h)"] = "Groupes précédents (24 h)",
   ["Leaver?"] = "Leaver ?",
   ["left early"] = "parti tôt",
+  ["Tip:"] = "Astuce :",
+  ["Your ratings now show in tooltips, in chat and in the group finder. /wf opens the chronicle."] = "Tes notes apparaissent maintenant dans les infobulles, le chat et la recherche de groupe. /wf ouvre la chronique.",
+  ["Rate your group: right-click your own portrait > Rate group, or type /wf group."] = "Noter ton groupe : clic droit sur ton portrait > Noter le groupe, ou /wf group.",
+  ["same player: %s"] = "même joueur : %s",
+  ["Also rate guild members and friends in the group tab"] = "Noter aussi la guilde et les amis dans l'onglet Groupe",
 }

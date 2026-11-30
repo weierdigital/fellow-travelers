@@ -15,7 +15,9 @@ someone joins your group. Everything stays on your computer.
 - **Right where you decide.** Stars and color marks in the group finder (green: a favorite is in this group,
   red: someone you avoid), also in *LFG - How It Should Be*.
 - **Made for people, not for meters.** It's about friendliness and teamwork, not DPS.
-- **Quiet by default.** Nothing is sent to anyone unless you turn it on.
+- **Quiet by default.** No pop-ups, nothing is sent to anyone unless you turn it on.
+- **Your guild and friends are left out.** No rating spam for the people you play with every day;
+  alts of Battle.net friends are recognized.
 
 ## Features
 

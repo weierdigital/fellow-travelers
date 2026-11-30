@@ -365,6 +365,8 @@ function ns:QueueGreeting(p, e)
   if not (ns:Opt("greetWhisper") or ns:Opt("ignoreOneStar")) then return end
   if not (p and p.name and e and e.stars) then return end
   local sess = ns:SessionOf(p)
+  local member = sess and (sess.members[p.guid] or sess.members[p.name])
+  if member and member.circle then return end -- Gilde und Freunde bekommen keinen Brief
   if AlreadyGreeted(p, sess and sess.id or e.gs) then return end
   ns.outbox[p.id] = { p = p, e = e, gs = sess and sess.id or e.gs, dungeon = sess and sess.instance,
                       raid = sess and sess.raid,

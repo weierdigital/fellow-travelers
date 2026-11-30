@@ -273,6 +273,12 @@ local function RefreshFacts(f)
       for i, n in ipairs(p.old) do old[i] = ns.ShortName(n) end
       facts[#facts + 1] = L["formerly: "] .. table.concat(old, ", ")
     end
+    local alts = ns:AltsOf(p)
+    if #alts > 0 then
+      local names = {}
+      for i, o in ipairs(alts) do if i <= 4 then names[#names + 1] = ns.ShortName(o.name) end end
+      facts[#facts + 1] = L["same player: %s"]:format(table.concat(names, ", "))
+    end
   end
   f.facts:SetText(#facts > 0 and ("|cffaaaaaa" .. table.concat(facts, " · ") .. "|r") or L["|cff888888unknown so far|r"])
 end

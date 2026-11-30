@@ -15,6 +15,7 @@ local SECTIONS = {
     { key = "tellLeader", text = "In a raid: offer to whisper the raid leader about players with 1-2 stars" },
     { key = "markKicks", text = "Tag players who were vote-kicked (reason as note)" },
     { key = "afterDungeon", text = "Show the group tab after every dungeon" },
+    { key = "rateCircle", text = "Also rate guild members and friends in the group tab" },
     { key = "logMeetings", text = "Write group meetings into the chronicle" },
   } },
   { title = "Raven (whisper after rating)", items = {

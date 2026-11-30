@@ -72,10 +72,11 @@ end
 ns.DEFAULTS = {
   warnJoin = true,
   joinSound = true,     -- Ton, wenn jemand Bewertetes dazukommt (gut: Glocke, schlecht: Warnton)
-  tellLeader = true,    -- Raid: bei 1-2 Sternen fragen, ob der Raidleiter einen Hinweis bekommt
+  tellLeader = false,   -- Raid: bei 1-2 Sternen fragen, ob der Raidleiter einen Hinweis bekommt (ab Werk aus)
+  rateCircle = false,   -- Gilde und Freunde auch im Gruppe-Reiter bewerten (ab Werk aus: kein Bewertungs-Spam)
   markKicks = true,     -- per Abstimmung Rausgewählte bekommen die Markierung „Vote-kicked“      -- Chat-Warnung, wenn ein schlecht bewerteter Spieler in die Gruppe kommt
   warnBelow = 2,        -- bis zu wie vielen Sternen gewarnt wird
-  afterDungeon = true,  -- nach dem Dungeon das Bewertungsfenster zeigen
+  afterDungeon = false, -- nach dem Dungeon das Bewertungsfenster zeigen (ab Werk aus: nur ein Tipp im Chat)
   logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
   chatStars = true,
   minimapButton = true, -- eigener Knopf am Rand der Minikarte (Minimap.lua)
@@ -280,6 +281,7 @@ function ns:Resolve(info)
     end
   end
   p.class = Clean(info.class) or p.class
+  if info.bnet then p.bnet = info.bnet end
   local lvl = Clean(info.level)
   if type(lvl) == "number" and lvl > 0 then p.level = lvl end
   return p
@@ -294,11 +296,56 @@ function ns:UnitInfo(unit)
   local _, class = UnitClass(unit)
   local lvl = Clean(UnitLevel(unit))
   local role = UnitGroupRolesAssigned and Clean(UnitGroupRolesAssigned(unit))
+  local guid = Clean(UnitGUID(unit))
+  local circle, bnet = ns:CircleOf(unit, guid)
   return {
-    name = name, realm = Clean(realm), guid = Clean(UnitGUID(unit)), class = Clean(class),
+    name = name, realm = Clean(realm), guid = guid, class = Clean(class),
     level = (type(lvl) == "number" and lvl > 0) and lvl or nil,
     role = (role and role ~= "NONE") and role or nil,
+    circle = circle, bnet = bnet,
   }
+end
+
+-- Dein Kreis: Gilde, WoW-Freunde, Battle.net-Freunde. Liefert "guild" | "friend" | nil und, nur bei
+-- Battle.net-Freunden, das BattleTag (daran erkennt das Addon ihre Twinks).
+function ns:CircleOf(unit, guid)
+  local circle, bnet
+  local ok, inGuild = pcall(function() return UnitIsInMyGuild and UnitIsInMyGuild(unit) end)
+  if ok and Clean(inGuild) then circle = "guild" end
+  if guid and C_FriendList and C_FriendList.IsFriend then
+    local ok2, friend = pcall(C_FriendList.IsFriend, guid)
+    if ok2 and Clean(friend) then circle = "friend" end
+  end
+  if guid and C_BattleNet and C_BattleNet.GetAccountInfoByGUID then
+    local ok3, acc = pcall(C_BattleNet.GetAccountInfoByGUID, guid)
+    if ok3 and type(acc) == "table" then
+      circle = "friend"
+      local tag = Clean(acc.battleTag)
+      if type(tag) == "string" and tag ~= "" then bnet = tag end
+    end
+  end
+  return circle, bnet
+end
+
+-- Twinks: andere Charaktere mit demselben BattleTag (nur Battle.net-Freunde)
+function ns:AltsOf(p)
+  if not (p and p.bnet) then return {} end
+  local out = {}
+  for _, o in pairs(ns.db.players) do
+    if o ~= p and o.bnet == p.bnet then out[#out + 1] = o end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
+-- Einmalige Tipps (db.hints[id] = Anzahl). max: wie oft höchstens (Standard 1)
+function ns:Hint(id, text, max)
+  if not ns.db or ns.demo then return end
+  ns.db.hints = ns.db.hints or {}
+  local n = ns.db.hints[id] or 0
+  if n >= (max or 1) then return end
+  ns.db.hints[id] = n + 1
+  ns:Print("|cffffd100" .. L["Tip:"] .. "|r " .. text)
 end
 
 function ns:Context()
@@ -353,6 +400,9 @@ function ns:Rate(p, data)
   p.last = now
   if ns.OnChanged then ns:OnChanged(p) end
   if data.stars and data.stars > 0 and ns.QueueGreeting then ns:QueueGreeting(p, e) end
+  if data.stars and data.stars > 0 then
+    ns:Hint("firstRating", L["Your ratings now show in tooltips, in chat and in the group finder. /wf opens the chronicle."])
+  end
   return e
 end
 
