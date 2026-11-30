@@ -141,6 +141,7 @@ _registered = {}
 function CreateFrame() return NewStub() end
 UIParent = NewStub()
 RaidWarningFrame = NewStub()
+Minimap = NewStub()
 
 -- Tooltip-Attrappe, die Zeilen sammelt
 function _NewTooltip(unit)
@@ -180,6 +181,7 @@ function _NewMenu()
   function m:CreateTitle(t) return add("title", t) end
   function m:CreateButton(t, cb) return add("button", t, cb) end
   function m:CreateCheckbox(t, isSel, set, data) return add("check", t, isSel, set) end
+  function m:CreateRadio(t, isSel, set, data) return add("radio", t, isSel, set) end
   return m
 end
 

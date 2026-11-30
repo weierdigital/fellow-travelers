@@ -32,7 +32,7 @@ ns.STAR_TEXT = { "Never again", "Bad", "Average", "Good", "Very good, gladly aga
 ns.STAR_COLOR = { "ff4040", "ff9933", "ffff66", "99ff66", "33ff99" }
 ns.ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 
--- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = wie die Oberfläche)
+-- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = unbekannt, dann Englisch)
 ns.LANGS = {
   { id = "de", short = "DE", text = "Deutsch",     name = "German" },
   { id = "en", short = "EN", text = "English",     name = "English" },
@@ -43,12 +43,29 @@ for _, l in ipairs(ns.LANGS) do ns.LANG_BY_ID[l.id] = l end
 
 function ns.Lang(p)
   local id = p and p.lang
-  return ns.LANG_BY_ID[id or ""] and id or ns:DefaultWhisperLang()
+  return ns.LANG_BY_ID[id or ""] and id or "en"
+end
+
+-- Auswahl für Dropdowns: „Unbekannt (Englisch)“ zuerst, dann die Sprachen
+function ns:LangChoices()
+  local out = { { id = "unknown", text = L["Unknown (English)"] } }
+  for _, l in ipairs(ns.LANGS) do out[#out + 1] = { id = l.id, text = l.text } end
+  return out
+end
+
+function ns.LangChoice(p)
+  return (p and ns.LANG_BY_ID[p.lang or ""]) and p.lang or "unknown"
 end
 
 function ns:SetLang(p, id)
-  if not (p and ns.LANG_BY_ID[id]) then return end
-  p.lang = id
+  if not p then return end
+  if id == "unknown" or id == nil then
+    p.lang = nil
+  elseif ns.LANG_BY_ID[id] then
+    p.lang = id
+  else
+    return
+  end
   if ns.OnChanged then ns:OnChanged(p) end
 end
 
@@ -61,6 +78,7 @@ ns.DEFAULTS = {
   afterDungeon = true,  -- nach dem Dungeon das Bewertungsfenster zeigen
   logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
   chatStars = true,
+  minimapButton = true, -- eigener Knopf am Rand der Minikarte (Minimap.lua)
   greetWhisper = false, -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua); ab Werk aus
   greetStyle = "relaxed", -- Botenrabe: relaxed (entspannt), rp (Rollenspiel), pro (ehrgeizig), GrussStile.lua
   greetMid = false,     -- auch bei 2-4 Sternen flüstern (sonst nur 5 und 1)
@@ -535,7 +553,7 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
   end
 end
 
--- Addon-Knopf an der Minikarte (Addon-Fach): Linksklick Hauptfenster (in der Gruppe: Gruppe), Rechtsklick Optionen
+-- Addon-Knopf (Addon-Fach und Minikartenknopf): Linksklick Hauptfenster (in der Gruppe: Gruppe), Rechtsklick Optionen
 function Weggefaehrten_OnCompartmentClick(_, button)
   if button == "RightButton" then ns:ToggleMain("optionen") return end
   ns:ScanGroup()

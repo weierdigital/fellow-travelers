@@ -189,4 +189,10 @@ ns.LOCALES.frFR = {
   ["Import done: %d new players, %d new entries."] = "Import terminé : %d nouveaux joueurs, %d nouvelles entrées.",
   ["Example data off. Your own chronicle is back."] = "Données d'exemple désactivées. Ta chronique est de retour.",
   ["Example data on (for screenshots, nothing is saved). /wf demo again turns it off."] = "Données d'exemple activées (pour captures, rien n'est enregistré). /wf demo à nouveau pour arrêter.",
+  ["Unknown (English)"] = "Inconnue (anglais)",
+  ["Kept for all meetings. Unknown players get English."] = "Retenu pour toutes les rencontres. Les inconnus reçoivent de l'anglais.",
+  ["Language unknown: whispers in English"] = "Langue inconnue : messages en anglais",
+  ["Click: choose language. Kept for all meetings."] = "Clic : choisir la langue. Retenu pour toutes les rencontres.",
+  ["Show the minimap button"] = "Afficher le bouton de la minicarte",
+  ["Drag: move around the minimap"] = "Glisser : déplacer autour de la minicarte",
 }

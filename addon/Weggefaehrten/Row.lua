@@ -125,7 +125,10 @@ function RowMethods:EnsurePlayer()
 end
 
 function RowMethods:RefreshLang()
-  if self.langBtn then self.langBtn.text:SetText(ns.LANG_BY_ID[ns.Lang(self.player)].short) end
+  if self.langBtn then
+    local id = ns.LangChoice(self.player)
+    self.langBtn.text:SetText(id == "unknown" and "|cff888888?|r" or ns.LANG_BY_ID[id].short)
+  end
   if self.OnLang then self:OnLang(ns.Lang(self.player)) end
 end
 
@@ -229,7 +232,7 @@ local function NameButton(row, width, font)
   row.nameBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- Sprache fürs Flüstern: Klick wechselt DE > EN > FR, gilt dauerhaft für den Spieler
+-- Sprache fürs Flüstern: Klick öffnet die Auswahl (Unbekannt, Deutsch, English, Français), gilt dauerhaft
 local function LangButton(row)
   row.langBtn = CreateFrame("Button", nil, row)
   row.langBtn:SetSize(26, 14)
@@ -238,20 +241,24 @@ local function LangButton(row)
   row.langBtn.bg:SetColorTexture(1, 1, 1, 0.08)
   row.langBtn.text = row.langBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.langBtn.text:SetPoint("CENTER")
-  row.langBtn:SetScript("OnClick", function()
-    local p = row:EnsurePlayer()
-    if not p then return end
-    local cur = ns.Lang(p)
-    for i, l in ipairs(ns.LANGS) do
-      if l.id == cur then ns:SetLang(p, ns.LANGS[i % #ns.LANGS + 1].id) break end
-    end
-    row:RefreshLang()
-    row:Refresh()
+  row.langBtn:SetScript("OnClick", function(self)
+    ns:ChoiceMenu(self, L["Whisper in"], ns:LangChoices(), function() return ns.LangChoice(row.player) end,
+      function(id)
+        local p = row:EnsurePlayer()
+        if not p then return end
+        ns:SetLang(p, id)
+        row:RefreshLang()
+        row:Refresh()
+      end)
   end)
   row.langBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText(L["Whisper in %s"]:format(ns.LANG_BY_ID[ns.Lang(row.player)].name))
-    GameTooltip:AddLine(L["Click cycles: German, English, French. Kept for all meetings."], 0.8, 0.8, 0.8, true)
+    if ns.LangChoice(row.player) == "unknown" then
+      GameTooltip:SetText(L["Language unknown: whispers in English"])
+    else
+      GameTooltip:SetText(L["Whisper in %s"]:format(ns.LANG_BY_ID[ns.Lang(row.player)].name))
+    end
+    GameTooltip:AddLine(L["Click: choose language. Kept for all meetings."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   row.langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)

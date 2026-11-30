@@ -25,6 +25,8 @@ local SECTIONS = {
   } },
   { title = "Display and data", items = {
     { key = "chatStars", text = "Stars in front of chat messages from rated players" },
+    { key = "minimapButton", text = "Show the minimap button",
+      set = function(on) ns:SetOpt("minimapButton", on) if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end end },
     { key = "pruneDays", text = "Remove unrated players after 90 days without contact",
       get = function() return (ns:Opt("pruneDays") or 0) > 0 end,
       set = function(on)
@@ -40,8 +42,7 @@ ns.SETTINGS = SECTIONS
 
 -- Gewählte Sprache markieren; „Jetzt neu laden“, sobald sie von der laufenden abweicht
 RefreshUILang = function(f)
-  local cur = ns:Opt("uiLang") or "auto"
-  for i, l in ipairs(ns.UI_LANGS) do f.uiLangs[i]:SetOn(l.id == cur) end
+  f.uiLang:Refresh()
   f.reload:SetShown(ns:UILang() ~= ns:ActiveLang())
 end
 
@@ -69,20 +70,26 @@ local function BuildInto(f, withTitle)
       if item.choice then
         -- Auswahl: Knöpfe nebeneinander, einer ist an
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", f, "TOPLEFT", 24, y - 4)
+        label:SetPoint("TOPLEFT", f, "TOPLEFT", 24, y - 5)
         label:SetText(L[item.text])
         f.choices = f.choices or {}
-        local group = { key = item.key, chips = {} }
-        for i, opt in ipairs(ns[item.choice]) do
-          local b = ns:Chip(f, { id = opt.id, short = L[opt.text], text = L[opt.tip] }, function(id)
-            ns:SetOpt(item.key, id)
-            for _, c in ipairs(group.chips) do c:SetOn(c.tagId == id) end
-          end, 96)
-          b:SetPoint("TOPLEFT", f, "TOPLEFT", 90 + (i - 1) * 100, y - 2)
-          group.chips[i] = b
+        local drop = ns:Dropdown(f, 180, {
+          title = L[item.text],
+          items = function()
+            local out = {}
+            for _, opt in ipairs(ns[item.choice]) do out[#out + 1] = { id = opt.id, text = L[opt.text] .. "  |cff999999" .. L[opt.tip] .. "|r" } end
+            return out
+          end,
+          get = function() return ns:Opt(item.key) end,
+          set = function(id) ns:SetOpt(item.key, id) end,
+        })
+        -- Auf dem Knopf nur der kurze Name
+        function drop:Refresh()
+          for _, opt in ipairs(ns[item.choice]) do if opt.id == ns:Opt(item.key) then self:SetText(L[opt.text]) end end
         end
-        f.choices[#f.choices + 1] = group
-        y = y - 26
+        drop:SetPoint("TOPLEFT", f, "TOPLEFT", 90, y)
+        f.choices[#f.choices + 1] = { key = item.key, drop = drop }
+        y = y - 28
       else
       local c = ns:Check(f, L[item.text], function(on)
         if item.set then item.set(on) else ns:SetOpt(item.key, on) end
@@ -99,18 +106,23 @@ local function BuildInto(f, withTitle)
   local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   head:SetPoint("TOPLEFT", f, "TOPLEFT", 16, y)
   head:SetText(L["Addon language"])
-  f.uiLangs = {}
-  for i, l in ipairs(ns.UI_LANGS) do
-    local b = ns:Chip(f, { id = l.id, short = l.id == "auto" and L["Automatic"] or l.text,
-      text = L["Applies after /reload."] }, function(id)
-        ns:SetOpt("uiLang", id ~= "auto" and id or nil)
-        RefreshUILang(f)
-      end, 90)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + (i - 1) * 94, y - 20)
-    f.uiLangs[i] = b
-  end
+  f.uiLang = ns:Dropdown(f, 180, {
+    title = L["Addon language"],
+    tip = L["Applies after /reload."],
+    items = function()
+      local out = {}
+      for _, l in ipairs(ns.UI_LANGS) do out[#out + 1] = { id = l.id, text = l.id == "auto" and L["Automatic"] or l.text } end
+      return out
+    end,
+    get = function() return ns:Opt("uiLang") or "auto" end,
+    set = function(id)
+      ns:SetOpt("uiLang", id ~= "auto" and id or nil)
+      f.reload:SetShown(ns:UILang() ~= ns:ActiveLang())
+    end,
+  })
+  f.uiLang:SetPoint("TOPLEFT", f, "TOPLEFT", 20, y - 18)
   f.reload = ns:Button(f, L["Reload now"], 120, function() if ReloadUI then ReloadUI() end end)
-  f.reload:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + #ns.UI_LANGS * 94 + 6, y - 19)
+  f.reload:SetPoint("LEFT", f.uiLang, "RIGHT", 8, 0)
   f.reload:Hide()
   y = y - 52
 
@@ -129,11 +141,8 @@ local function BuildInto(f, withTitle)
 end
 
 local function RefreshChecks(f)
-  if f.uiLangs then RefreshUILang(f) end
-  for _, group in ipairs(f.choices or {}) do
-    local cur = ns:Opt(group.key)
-    for _, c in ipairs(group.chips) do c:SetOn(c.tagId == cur) end
-  end
+  if f.uiLang then RefreshUILang(f) end
+  for _, group in ipairs(f.choices or {}) do group.drop:Refresh() end
   for _, c in ipairs(f.checks or {}) do
     local item = c.item
     local on

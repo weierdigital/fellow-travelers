@@ -44,7 +44,7 @@ local function Build()
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight") -- Ersatz, falls die Vorlage keinen Titel hat
   if f.SetTitle then f.title:Hide() else f.title:SetPoint("TOP", f, "TOP", 0, -5) f.title:SetText(ns.TITLE) end
   local portrait = (f.PortraitContainer and f.PortraitContainer.portrait) or rawget(f, "portrait")
-  if portrait then portrait:SetTexture("Interface\\Icons\\INV_Misc_Book_09") end
+  if portrait then portrait:SetTexture("Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend") end
   f.fill = f:CreateTexture(nil, "BACKGROUND", nil, -8)
   f.fill:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -20)
   f.fill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)

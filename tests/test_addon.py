@@ -475,6 +475,7 @@ def leave_instance(addon):
 def test_raven_waits_for_leaving_the_dungeon(addon):
     addon.run(RAVEN_ON)
     dungeon_group(addon)
+    addon.run("ns:SetLang(ns:Resolve({ name = 'Lia-MirageRaceway', guid = 'Player-2-000000C2' }), 'de')")
     rate_group(addon, {"Brakk": 1, "Lia": 5})
     assert whispers(addon) == []
     assert any("wartet" in m for m in addon.printed())
@@ -745,26 +746,46 @@ def test_settings_window_toggles_options(addon):
 
 # Sprache und Profilfenster ---------------------------------------------------------------------------
 
+def pick(addon, owner_code, text):
+    """Auswahl (ns:ChoiceMenu) über MenuUtil öffnen und den Punkt mit diesem Text wählen; liefert die Texte."""
+    addon.run("MenuUtil = { CreateContextMenu = function(owner, gen) local m = _NewMenu() gen(owner, m) _lastMenu = m end }")
+    addon.run(owner_code)
+    items = [i for i in addon.run("return _lastMenu")["items"].values() if i.kind == "radio"]
+    texts = [i.text for i in items]
+    chosen = [i.text for i in items if i.a()]  # vor der Wahl
+    for i in items:
+        if text and text in i.text:
+            i.b()
+    return texts, chosen
+
+
 FR_WORDS = ("Salut", "Coucou", "merci", "Merci", "GG", "Yo")
 
 
 def test_profile_window_sets_language_and_keeps_it(addon):
     addon.run(f"_units.target = {PARTY_B}")
     open_from_menu(addon, "{ unit = 'target' }")
-    # neuer Spieler: Verlauf leer, Deutsch vorgewählt
+    # neuer Spieler: Verlauf leer, Sprache unbekannt (= Englisch) vorgewählt
     assert "ersten Mal" in addon.run(EDITOR + "return ed.logEmpty:GetText()")
-    assert addon.run(EDITOR + "return ed.langs[1].on and not ed.langs[3].on")
-    # Französisch wählen, ohne zu bewerten: Spieler wird angelegt und bleibt (auch beim Aufräumen)
-    addon.run(EDITOR + "ed.langs[3]:Click() ed:Hide()")
+    assert "Unbekannt" in addon.run(EDITOR + "return ed.langDrop:GetText()")
+    # Französisch wählen (Dropdown), ohne zu bewerten: Spieler wird angelegt und bleibt (auch beim Aufräumen)
+    texts, chosen = pick(addon, EDITOR + "ed.langDrop:Click()", "Français")
+    assert texts == ["Unbekannt (Englisch)", "Deutsch", "English", "Français"]
+    addon.run(EDITOR + "ed:Hide()")
     assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "fr"
     addon.run("_now = _now + 400 * 86400 ns:Prune()")
     assert addon.run("return ns:Find('Lia-MirageRaceway') ~= nil")
     # nächstes Treffen: Sprache ist noch gesetzt
     open_from_menu(addon, "{ unit = 'target' }")
-    assert addon.run(EDITOR + "return ed.langs[3].on and not ed.langs[1].on")
-    # zurück auf Deutsch speichert nil
-    addon.run(EDITOR + "ed.langs[1]:Click() ed:Hide()")
+    assert addon.run(EDITOR + "return ed.langDrop:GetText()") == "Français"
+    pick(addon, EDITOR + "ed.langDrop:Click()", "Deutsch")
+    addon.run(EDITOR + "ed:Hide()")
     assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "de"
+    # zurück auf unbekannt: keine Sprache mehr, Flüstern auf Englisch
+    open_from_menu(addon, "{ unit = 'target' }")
+    pick(addon, EDITOR + "ed.langDrop:Click()", "Unbekannt")
+    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") is None
+    assert addon.run("return ns.Lang(ns:Find('Lia-MirageRaceway'))") == "en"
 
 
 def test_profile_window_shows_log_of_earlier_meetings(addon):
@@ -812,17 +833,15 @@ def test_reunion_whisper_in_players_language(addon):
     assert ws[0]["msg"] in [t.replace("%s", "Lia") for t in texts.values()]
 
 
-def test_group_row_language_button_cycles(addon):
+def test_group_row_language_dropdown(addon):
     dungeon_group(addon)
+    find = "local row for _, f in ipairs(_frames) do if rawget(f, 'groupRow') and f.info and f.info.name == 'Lia' then row = f end end "
     row = [r for r in group_rows(addon) if r.info.name == "Lia"][0]
-    assert row.langBtn.text.GetText(row.langBtn.text) == "DE"
-    row.langBtn.Click(row.langBtn)
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "en"
-    row.langBtn.Click(row.langBtn)
+    assert "?" in row.langBtn.text.GetText(row.langBtn.text)  # unbekannt
+    texts, chosen = pick(addon, find + "row.langBtn:Click()", "Français")
+    assert chosen == ["Unbekannt (Englisch)"] and len(texts) == 4
     assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "fr"
     assert row.langBtn.text.GetText(row.langBtn.text) == "FR"
-    row.langBtn.Click(row.langBtn)
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "de"
 
 
 def test_greeting_texts_all_languages_short_and_safe(addon):
@@ -908,11 +927,11 @@ def test_raid_window_sorted_by_role(addon):
     # Sterne und Sprache direkt in der Zeile, Speichern klappt
     r = [x for x in rows if x.info.name == "Mit11"][0]
     r.stars.buttons[4].Click(r.stars.buttons[4])
-    r.langBtn.Click(r.langBtn)  # DE > EN
+    r.langBtn.Click(r.langBtn)  # ohne MenuUtil: weiterschalten, unbekannt > Deutsch
     addon.run("ns:SaveGroupRating()")
     p = "ns:Find('Mit11-Everlook')"
     assert addon.run(f"return ns:LastRating({p}).stars") == 4
-    assert addon.run(f"return ns.Lang({p})") == "en"
+    assert addon.run(f"return ns.Lang({p})") == "de"
 
 
 def test_raid_never_whispers_automatically(addon):
@@ -1054,12 +1073,23 @@ def test_whisper_styles_short_safe_and_different(addon):
 
 def test_style_choice_in_options(addon):
     addon.run("ns:OpenSettings()")
-    group = addon.run("local g for _, f in ipairs(_frames) do if rawget(f, 'choices') then g = f.choices[1] end end return g")
-    assert group.key == "greetStyle"
-    chips = list(group.chips.values())
-    assert [c.tagId for c in chips] == ["relaxed", "rp", "pro"] and chips[0].on is True
-    chips[2].Click(chips[2])
-    assert addon.run("return ns:Opt('greetStyle')") == "pro" and chips[2].on and not chips[0].on
+    find = "local g for _, f in ipairs(_frames) do if rawget(f, 'choices') then g = f.choices[1] end end "
+    group = addon.run(find + "return g")
+    assert group.key == "greetStyle" and group.drop.GetText(group.drop) == "Entspannt"
+    texts, chosen = pick(addon, find + "g.drop:Click()", "Ehrgeizig")
+    assert len(texts) == 3 and chosen[0].startswith("Entspannt")
+    assert addon.run("return ns:Opt('greetStyle')") == "pro" and group.drop.GetText(group.drop) == "Ehrgeizig"
+
+
+def test_minimap_button_outside_and_toggle(addon):
+    btn = lambda: addon.run("local b for _, f in ipairs(_frames) do if rawget(f, 'isMinimapButton') then b = f end end return b")
+    assert btn() is not None and btn()._shown  # ab Werk da
+    b = btn()
+    addon.run("local b for _, f in ipairs(_frames) do if rawget(f, 'isMinimapButton') then b = f end end "
+              "b:GetScript('OnClick')(b, 'RightButton')")
+    assert addon.run("local m for _, f in ipairs(_frames) do if rawget(f, 'isMain') then m = f end end return m.current") == "optionen"
+    addon.run("ns:SetOpt('minimapButton', false) ns:UpdateMinimapButton()")
+    assert not btn()._shown
 
 
 def raid_of(addon, n, leader=0, extra=""):

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **Sprache „Unbekannt“** ist der Standard für neue Spieler: der Botenrabe flüstert dann auf Englisch. Spieler,
+  bei denen du nie eine Sprache gewählt hast, bekommen jetzt Englisch statt Deutsch.
+- **Auswahl per Dropdown** statt Durchklicken: Sprache im Gruppe-Reiter und im Profil, Stil des Botenraben und
+  Sprache des Addons in den Optionen.
+- **Minikartenknopf** am Rand der Minikarte mit Gruppensymbol: Linksklick öffnet, Rechtsklick Optionen, Ziehen
+  verschiebt ihn um die Karte. In den Optionen ausblendbar. Gruppensymbol auch im Hauptfenster und in der Addon-Liste.
+
 ## 0.6.0
 
 - **Neuer Name:** „Fellow Travelers“, im deutschen Spiel weiter „Weggefährten“. Ordner und gespeicherte Daten

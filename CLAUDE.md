@@ -22,6 +22,8 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
     Import führt nie Code aus, ergänzt nur) und Beispieldaten `/wf demo` (`ns.demo`: tauscht `db.players` und
     `ns.session` nur im Speicher; `PLAYER_LOGOUT` stellt zurück, darum steht die Datei vor `Group.lua`).
   - `GrussStile.lua`: Texte der Botenrabe-Stile rp/pro.
+  - `Minimap.lua`: Minikartenknopf ohne Bibliothek (außen auf dem Rand, Winkel `minimapAngle`, Option `minimapButton`),
+    Symbol Atlas `socialqueuing-icon-group`, sonst `Achievement_GuildPerk_EverybodysFriend`.
   - `Main.lua`: Hauptfenster (`PortraitFrameTemplate`, 720x520, Reiter unten `PanelTabButtonTemplate`). Module melden
     sich mit `ns:AddTab(id, label, build, show)` an; `ns:ShowTab`, `ns:ToggleMain`, `ns:CloseMain`, `ns:SetSubtitle`.
   - `Editor.lua`: gemeinsame Bausteine (`ns:StarPicker`, `ns:Check`, `ns:Button`, `ns:Chip`) und das
@@ -83,7 +85,8 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
   `ns:ApplyLocale` einmal nach dem Laden. Sprache: Option `uiLang` (Automatisch = Spielsprache), gilt nach `/reload`.
   Texte einfach halten. Selbsttest/Diagnose nur Englisch.
 - **Botenrabe-Stile:** `greetStyle` = relaxed (Grundtexte `Gruss.lua`), rp, pro (`GrussStile.lua`, je de/en/fr).
-  Fehlende Teile fallen auf die Grundtexte zurück. Spieler ohne eigene Sprache bekommen die Sprache der Oberfläche.
+  Fehlende Teile fallen auf die Grundtexte zurück. Spieler ohne Sprache (`p.lang` nil = „Unbekannt“) bekommen Englisch.
+  Auswahl immer per `ns:Dropdown`/`ns:ChoiceMenu` (MenuUtil, Punkte), nicht durchklicken.
 - SavedVariables nie schreiben, solange WoW läuft.
 
 ## Veröffentlichen

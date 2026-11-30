@@ -41,6 +41,53 @@ function ns:StarPicker(parent, size, onPick)
   return box
 end
 
+-- Auswahlmenü mit Punkten (Blizzards MenuUtil); ohne MenuUtil schaltet ein Klick weiter.
+-- items = { { id, text }, ... }, get() liefert die gewählte id, set(id) übernimmt
+function ns:ChoiceMenu(owner, title, items, get, set)
+  if MenuUtil and MenuUtil.CreateContextMenu then
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+      if title then root:CreateTitle(title) end
+      for _, it in ipairs(items) do
+        root:CreateRadio(it.text, function() return get() == it.id end, function() set(it.id) end)
+      end
+    end)
+    return
+  end
+  local cur = get()
+  for i, it in ipairs(items) do
+    if it.id == cur then set(items[i % #items + 1].id) return end
+  end
+  if items[1] then set(items[1].id) end
+end
+
+-- Knopf, der die gewählte Möglichkeit zeigt und beim Klick die Auswahl öffnet.
+-- o = { title, items = function() return {...} end, get, set, tip }
+function ns:Dropdown(parent, width, o)
+  local b = ns:Button(parent, "", width)
+  b.arrow = b:CreateTexture(nil, "OVERLAY")
+  b.arrow:SetSize(12, 12)
+  b.arrow:SetPoint("RIGHT", b, "RIGHT", -6, -1)
+  b.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+  function b:Refresh()
+    local cur = o.get()
+    for _, it in ipairs(o.items()) do if it.id == cur then self:SetText(it.text) end end
+  end
+  b:SetScript("OnClick", function(self)
+    ns:ChoiceMenu(self, o.title, o.items(), o.get, function(id) o.set(id) self:Refresh() end)
+  end)
+  if o.tip then
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(o.title or "")
+      GameTooltip:AddLine(o.tip, 0.8, 0.8, 0.8, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  b.choice = o
+  return b
+end
+
 function ns:Button(parent, text, width, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(width or 100, 22)
@@ -293,23 +340,22 @@ local function BuildEditor()
 
   -- Sprache fürs Flüstern
   Heading(f, L["Whisper in"], -250)
-  f.langs = {}
-  for i, l in ipairs(ns.LANGS) do
-    local b = ns:Chip(row, { id = l.id, short = l.text,
-      text = L["The raven whispers in %s. Stays saved for the next meeting too."]:format(l.name) }, function(id)
-        local p = row:EnsurePlayer()
-        if not p then return end
-        ns:SetLang(p, id)
-        row:RefreshLang()
-        row:Refresh()
-        f.status:SetText(L["|cff66ff99language saved|r"])
-      end, 72)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + (i - 1) * 76, -270)
-    f.langs[i] = b
-  end
-  function row:OnLang(id)
-    for i, l in ipairs(ns.LANGS) do f.langs[i]:SetOn(l.id == id) end
-  end
+  f.langDrop = ns:Dropdown(row, 200, {
+    title = L["Whisper in"],
+    tip = L["Kept for all meetings. Unknown players get English."],
+    items = function() return ns:LangChoices() end,
+    get = function() return ns.LangChoice(row.player) end,
+    set = function(id)
+      local p = row:EnsurePlayer()
+      if not p then return end
+      ns:SetLang(p, id)
+      row:RefreshLang()
+      row:Refresh()
+      f.status:SetText(L["|cff66ff99language saved|r"])
+    end,
+  })
+  f.langDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -270)
+  function row:OnLang() f.langDrop:Refresh() end
 
   -- Verlauf
   local logHead = Heading(f, L["History"], LOG_TOP + 8)

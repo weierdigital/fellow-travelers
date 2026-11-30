@@ -190,4 +190,10 @@ ns.LOCALES.deDE = {
   ["Import done: %d new players, %d new entries."] = "Import fertig: %d neue Spieler, %d neue Einträge.",
   ["Example data off. Your own chronicle is back."] = "Beispieldaten aus. Deine Chronik ist wieder da.",
   ["Example data on (for screenshots, nothing is saved). /wf demo again turns it off."] = "Beispieldaten an (für Screenshots, nichts wird gespeichert). Nochmal /wf demo schaltet sie aus.",
+  ["Unknown (English)"] = "Unbekannt (Englisch)",
+  ["Kept for all meetings. Unknown players get English."] = "Bleibt für alle Treffen. Unbekannte bekommen Englisch.",
+  ["Language unknown: whispers in English"] = "Sprache unbekannt: Flüstern auf Englisch",
+  ["Click: choose language. Kept for all meetings."] = "Klick: Sprache wählen. Bleibt für alle Treffen.",
+  ["Show the minimap button"] = "Knopf an der Minikarte zeigen",
+  ["Drag: move around the minimap"] = "Ziehen: um die Minikarte verschieben",
 }

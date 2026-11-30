@@ -47,7 +47,7 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 
 - [x] Erster Start: eine Chatzeile mit `/wf` und Minikartenknopf
 - [ ] `/wf` ohne Argument öffnet Hauptfenster, `/wf help` listet Befehle; `test`/`gruss` hinter `/wf debug`
-- [ ] Minikartenknopf optional ausblendbar (Addon-Kompartiment gibt es schon)
+- [x] Minikartenknopf am Kartenrand, optional ausblendbar
 - [ ] Datenbank begrenzen: alte Treffen ohne Bewertung nach X Tagen löschen (Prune prüfen)
 - [ ] Einmal mit BugSack/BugGrabber durch Dungeon und Raid spielen
 
