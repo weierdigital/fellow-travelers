@@ -37,13 +37,13 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 
 ## Projektseite
 
-- [ ] Logo 400x400 (Buch/Rabe), passend zum Icon in der TOC
+- [x] Logo 400x400: `docs/curseforge/logo.png` (mit Codex erstellt)
 - [ ] Screenshots (docs/screenshots): Gruppe-Reiter und Rechtsklick auf sich selbst da; noch: Gruppe-Reiter mit
       0.8.0 (Namen ohne „-“, ein paar Sterne gesetzt), Chronik, Profil eines Beispielspielers, Tooltip mit Sternen,
       Farbmarken im Gruppenfinder. Keine echten fremden Spielernamen.
-- [ ] Beschreibung englisch zuerst (kurz), Deutsch darunter
+- [x] Beschreibung englisch zuerst, Deutsch darunter: `docs/curseforge/description.md`
 - [ ] Kategorien: Group, Chat & Communication
-- [ ] Changelog englisch (Workflow nimmt den Abschnitt der Version)
+- [x] Changelog englisch (Workflow nimmt den Abschnitt der Version)
 
 ## Feinschliff
 
@@ -89,6 +89,11 @@ GroupNotes, Dossier Forever (alle mit Forever-Version außer MFR).
 - [x] Gruppenliste: Farbmarke an Gruppen mit Lieblingen/Gemiedenen (nicht nur Tooltip)
 - ~~Tastenkürzel~~ (verworfen): und `/wf rate target 5`
 - Twinks erkennen: geht nicht automatisch (WoW zeigt fremde Accounts nicht), daher nicht
+
+## Nächster Patch
+
+- [ ] `Shots.lua` (Screenshot-Rundgang `/wf shots`) wieder entfernen: Datei, Zeile in der TOC, Befehl in Core.lua,
+      Test `test_screenshot_tour`
 
 ## Bewusst nicht
 

@@ -5,7 +5,7 @@
 ## Notes-deDE: Bewerte deine Mitspieler mit 1-5 Sternen, Markierungen und Notizen. Sichtbar im Tooltip, Chat und Gruppenfinder.
 ## Notes-frFR: Note les joueurs que tu croises : 1-5 étoiles, marques et notes, visibles dans les infobulles, le chat et la recherche de groupe.
 ## Author: Carsten Weier
-## Version: 0.8.0
+## Version: 0.8.1
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Achievement_GuildPerk_EverybodysFriend
 ## AddonCompartmentFunc: Weggefaehrten_OnCompartmentClick
@@ -36,3 +36,4 @@ Wiedersehen.lua
 Social.lua
 Chronik.lua
 Settings.lua
+Shots.lua

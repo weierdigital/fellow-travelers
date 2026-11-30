@@ -155,6 +155,8 @@ function _NewTooltip(unit)
   function tt:GetOwner() return self.owner end
   function tt:Show() self.shown = true end
   function tt:Hide() self.shown = false end
+  function tt:ClearAllPoints() end
+  function tt:SetPoint() end
   function tt:GetUnit() return nil, self.unit end
   return tt
 end

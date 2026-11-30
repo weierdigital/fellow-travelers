@@ -549,6 +549,8 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
     ns:OpenImport()
   elseif cmd == "demo" then
     ns:ToggleDemo()
+  elseif cmd == "shots" then
+    ns:ToggleShots() -- vorübergehend (Shots.lua)
   elseif cmd == "check" then
     ns:GroupCheck(nil, true)
   elseif cmd == "optionen" or cmd == "einstellungen" or cmd == "config" or cmd == "options" then

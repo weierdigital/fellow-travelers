@@ -1,93 +1,69 @@
 # Changelog
 
+## 0.8.1
+
+- Fix: the tooltip in Blizzard's group finder now also finds rated leaders whose character was already known by
+  GUID (before, it often showed nothing).
+
 ## 0.8.0
 
-- **Nur wer wirklich dabei war:** bewerten lassen sich Mitspieler ab 5 Minuten zusammen oder nach einem gemeinsam
-  besiegten Boss. Schon Bewertete bleiben sichtbar.
-- **Frühere Gruppen (24 Std.):** „Nicht jetzt“ verliert nichts mehr. Oben im Gruppe-Reiter eine Auswahl der letzten
-  Gruppen mit Stand „x von y bewertet“; übersteht /reload.
-- **Früh weg:** wer den Dungeon mittendrin verlässt, ist im Gruppe-Reiter markiert, der Marken-Knopf zeigt „Leaver?“.
-  Gesetzt wird nichts automatisch.
-- **Farbmarke im Gruppenfinder:** grün (Liebling dabei), rot (Gemiedener dabei), blau (bekannt). Im Blizzard-Finder
-  und in „LFG - How It Should Be“ (Gruppen, Spieler auf Gruppensuche, Flüsternachrichten).
-- **Schnittstelle für andere Addons:** `WeggefaehrtenAPI.GetRating("Name-Realm")`.
-- **Optionen in zwei Spalten**, lange Texte brechen um. Chronik: Sortierknopf unten links, Kopfzeile läuft nicht
-  mehr in den Knopf. Namen vom eigenen Realm ohne „-“ am Ende.
+- **Only people who were really there:** group mates can be rated after 5 minutes together or after a boss you
+  killed together. Players you already rated stay visible.
+- **Earlier groups (24 h):** "Not now" no longer loses anything. The Group tab has a picker with your recent groups
+  and how many you rated; it survives /reload.
+- **Left early:** anyone who leaves a dungeon halfway is marked in the Group tab and the Tags button suggests
+  "Leaver?". Nothing is set automatically.
+- **Color marks in the group finder:** green (a favorite is in the group), red (someone you avoid), blue (someone you
+  know). Works in Blizzard's group finder and in "LFG - How It Should Be" (groups, players looking for a group,
+  whispers to you).
+- **API for other addons:** `WeggefaehrtenAPI.GetRating("Name-Realm")` returns stars, label, note and verdict.
+- Options in two columns with wrapping text. Chronicle: sort button moved, header no longer overlaps. Names from your
+  own realm no longer end in "-".
 
 ## 0.7.0
 
-- **Sprache „Unbekannt“** ist der Standard für neue Spieler: der Botenrabe flüstert dann auf Englisch. Spieler,
-  bei denen du nie eine Sprache gewählt hast, bekommen jetzt Englisch statt Deutsch.
-- **Auswahl per Dropdown** statt Durchklicken: Sprache im Gruppe-Reiter und im Profil, Stil des Botenraben und
-  Sprache des Addons in den Optionen.
-- **Minikartenknopf** am Rand der Minikarte mit Gruppensymbol: Linksklick öffnet, Rechtsklick Optionen, Ziehen
-  verschiebt ihn um die Karte. In den Optionen ausblendbar. Gruppensymbol auch im Hauptfenster und in der Addon-Liste.
+- **Language "Unknown"** is the default for new players; the raven then whispers in English.
+- **Dropdowns instead of click-through:** whisper language (group row and profile), raven style and addon language.
+- **Minimap button** on the edge of the minimap with a group icon: left-click opens, right-click options, drag to
+  move. Can be hidden in the options.
 
 ## 0.6.0
 
-- **Neuer Name:** „Fellow Travelers“, im deutschen Spiel weiter „Weggefährten“. Ordner und gespeicherte Daten
-  bleiben `Weggefaehrten`.
-- **Englisch als Grundsprache**, dazu Deutsch und Französisch. Optionen > Sprache des Addons: Automatisch (wie das
-  Spiel), English, Deutsch, Français. Gilt nach /reload.
-- **Botenrabe-Stile:** Entspannt, Rollenspiel oder Ehrgeizig, je auf Deutsch, Englisch und Französisch.
-  `/wf gruss en rp` zeigt Beispiele.
-- Spieler ohne eigene Sprache bekommen Flüstern in der Sprache der Oberfläche.
-- Slash-Befehle auch auf Englisch: `/wf group`, `/wf options`, `/wf greet`.
-- **Ton** beim Beitritt bewerteter Spieler (gut/schlecht, nur für dich). Der große Text in der Bildschirmmitte ist weg.
-- **Raid:** kommt jemand mit 1-2 Sternen dazu, fragt ein Fenster, ob der Raidleiter einen Hinweis bekommt (Text
-  wird vorher gezeigt, je Spieler einmal). In der 5er-Gruppe weiter nur die Warnung im Chat für dich.
-- **Rausgewählt:** wer per Abstimmung aus der Gruppe fliegt, bekommt die Markierung „Rausgewählt“, Grund als Notiz.
-- **Chronik:** Suche auch in Notiz, Markierungen, Klasse und Dungeon; Sortierung nach Zuletzt, Sternen, Name, Treffen.
-- **Export/Import** als Text (Optionen oder `/wf export`, `/wf import`): sichern, umziehen, nichts wird gelöscht.
-- **Beispieldaten** (`/wf demo`) für Screenshots: nur im Speicher, nie gespeichert, kein Flüstern.
-- `/wf rate <Name> <1-5> [Notiz]` bewertet per Befehl. Beim ersten Start eine kurze Begrüßung im Chat.
+- **New name:** "Fellow Travelers" (German clients still show "Weggefährten"). Folder and saved data stay the same.
+- **English first**, plus German and French. Options > Addon language: Automatic (game language), English,
+  Deutsch, Français. Applies after /reload.
+- **Raven styles:** Relaxed, Roleplay or Competitive, each in English, German and French (`/wf greet en rp`).
+- **Sound** when someone you rated joins (only you hear it) instead of a big on-screen text.
+- **Raid:** when someone with 1-2 stars joins, a popup asks whether to whisper the raid leader a short heads-up.
+  You see the text first; nothing is sent without your click.
+- **Vote-kick:** vote-kicked players get the tag "Vote-kicked", the reason becomes the note.
+- **Chronicle:** search also finds notes, tags, class and dungeon; sort by recent, stars, name or meetings.
+- **Export/Import** as text (`/wf export`, `/wf import`): back up or move your data, nothing is deleted.
+- **Example data** (`/wf demo`) for screenshots: kept in memory only, never saved, no whispers.
+- `/wf rate <name> <1-5> [note]`, a short welcome line on first start, English slash commands.
 
 ## 0.5.0
 
-- **Ein Hauptfenster** mit Reitern unten: Gruppe · Chronik · Optionen. Ersetzt Gruppenfenster, Chronikfenster und
-  Einstellungsfenster. Feste Größe, verschiebbar, Position wird gemerkt.
-- **Gruppe-Reiter:** eine Zeile je Spieler, in der 5er-Gruppe wie im Raid: Rolle, Name, Vorgeschichte, Sprache,
-  Sterne, Notiz, Marken. Sortiert nach Tank, Heiler, Schaden; viele Spieler scrollen.
-- **Marken-Knopf:** zeigt gesetzte Markierungen, Klick öffnet die Auswahl (gute nur passend zur Rolle).
-- **Profil schmaler**, Markierungen umbrechen. Knopf „Testgruß“ wieder entfernt. Überschriften-Linien laufen nicht
-  mehr durch Hinweistexte.
-- **Ab Werk still:** Botenrabe, Ignorieren bei 1 Stern und Wiedersehens-Flüstern sind aus (in den Optionen an).
-- **LFG - How It Should Be:** deine Bewertung von Anführer und Mitgliedern im Tooltip seiner Gruppenliste.
-- Minikartenknopf: Linksklick öffnet (in der Gruppe den Gruppe-Reiter), Rechtsklick die Optionen.
+- **One main window** with tabs: Group, Chronicle, Options.
+- **Group tab:** one line per player (role, name, history, language, stars, note, tags), sorted by role, scrolls.
+- **Quiet by default:** raven whispers, auto-ignore and reunion whispers are off until you turn them on.
+- **"LFG - How It Should Be":** your ratings of the leader and members in its group list tooltip.
 
 ## 0.4.0
 
-- **Profilfenster** statt schmaler Leiste: Porträt, Name, Klasse wie im Charakterfenster. Darunter Bewertung,
-  Sprache und der **Verlauf** aller früheren Treffen und Bewertungen (einzeln bearbeiten/löschen).
-- **Sprache je Spieler:** Deutsch, Englisch oder Französisch. Botenrabe und Wiedersehens-Gruß flüstern in dieser
-  Sprache. Bleibt gespeichert für alle weiteren Treffen; im Gruppenfenster per Knopf DE/EN/FR umschaltbar.
-- `/wf gruss en` bzw. `/wf gruss fr` zeigt Beispiele in der Sprache.
-- **Testgruß** im Profilfenster: flüstert sofort einen Beispieltext in der Sprache des Spielers (mit Rückfrage).
-- **Rechtsklick auf dich selbst**: „Gruppe bewerten“ bzw. „Raid bewerten (N)“ öffnet das Gruppenfenster.
-- **Raidfenster kompakt**: ab 6 Leuten eine Zeile je Spieler (Name, Sprache, Sterne, Notiz) in zwei Spalten,
-  sortiert nach Tank, Heiler, Schaden. Markierungen dort per Rechtsklick > Bewerten.
-- **Im Raid kein automatisches Flüstern**: kein Botenrabe-Gruß nach der Bewertung, kein Wiedersehens-Gruß.
-  Ignorieren bei 1 Stern und der Testgruß von Hand gehen weiter.
+- **Profile window** like the character frame: portrait, rating, whisper language and the full history.
+- **Language per player** (English, German, French) for the raven's whispers, kept for every meeting.
+- **Right-click yourself:** rate your group or raid. Compact raid view. No automatic whispers in raids.
 
 ## 0.3.0
 
-- **Gruppe bewerten in einem Fenster:** Sterne, Markierungen und Notiz direkt je Spieler, dazu die Vorgeschichte
-  („3x getroffen, zuletzt 4 Sterne“). Kein Zusatzfenster mehr, die Höhe passt sich der Gruppe an, Tab springt zur
-  nächsten Notiz.
-- **Rechtsklick-Fenster im selben Look** wie das Gruppenfenster, speichert weiter sofort.
-- **Chronik mit Filtern:** Bewertet, Lieblinge, Gemieden, Zuletzt.
-- **Gruppen-Check:** Beim Bilden einer Gruppe eine Zeile, wen du kennst (`/wf check`).
-- **Wiedersehen:** Meldung, wenn jemand mit 4-5 Sternen dazukommt; bei 5 Sternen auf Wunsch ein kurzes Flüstern.
-- **Botenrabe:** Nach der Bewertung ein kurzes Flüstern bei 5 und 1 Stern (2-4 optional), im Dungeon erst nach dem
-  Verlassen. 1 Stern optional auf die Ignorierliste.
-- **Einstellungen im Spielmenü** (Esc > Optionen > AddOns), Addon-Knopf: Rechtsklick öffnet sie.
-- Gruppe und wartende Briefe überstehen `/reload`.
+- Rate the whole group in one window after a dungeon, chronicle filters, group check, reunion notice,
+  the raven (short whisper after rating), settings in the game menu.
 
 ## 0.2.0
 
-- Gruppenfinder (Classic-Finder in Forever): Sterne in der Liste und im Tooltip.
-- Sterne im Chat, Meldung bei Gruppeneinladungen, Selbsttest `/wf test`.
+- Group finder stars and tooltip, stars in chat, invite notices, self test.
 
 ## 0.1.0
 
-- Erste Version: Sterne, Markierungen und Notizen als Chronik je Spieler.
+- First version: stars, tags and notes as a chronicle per player.

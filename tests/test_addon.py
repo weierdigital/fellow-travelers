@@ -1279,3 +1279,26 @@ def test_short_name_without_realm():
     assert a.run("return ns.ShortName('Brakka-')") == "Brakka"
     assert a.run("return ns.ShortName('Brakk-Everlook')") == "Brakk"
     assert a.run("return ns.ShortName('Lia-MirageRaceway')") == "Lia-MirageRaceway"
+
+
+def test_screenshot_tour(addon):
+    addon.run("ns:Rate(ns:Resolve({ name = 'Echt' }), { stars = 4 })")
+    addon.g.SlashCmdList.WEGGEFAEHRTEN("shots")
+    assert addon.run("return ns.demo ~= nil")
+    bar = "local b for _, f in ipairs(_frames) do if rawget(f, 'back') and rawget(f, 'next') then b = f end end "
+    texts = []
+    for _ in range(6):
+        texts.append(addon.run(bar + "return b.text:GetText()"))
+        addon.run(bar + "b.next:Click()")
+    assert texts[0].startswith("Screenshot 1/6") and texts[5].startswith("Screenshot 6/6")
+    assert addon.run("return GameTooltip.shown") is not None
+    addon.run(bar + "b.close:Click()")
+    assert addon.run("return ns.demo") is None and players(addon) == 1
+    assert whispers(addon) == []
+
+
+def test_find_by_full_name_ignores_extra_returns(addon):
+    # ns.FullName liefert drei Werte; ein Spieler mit GUID muss trotzdem über den Namen gefunden werden
+    addon.run("ns:Resolve({ name = 'Lia', realm = 'MirageRaceway', guid = 'Player-2-C2' })")
+    assert addon.run("return ns:Find((ns.FullName('Lia-MirageRaceway'))) ~= nil") is True
+    assert addon.run("return ns:Find(ns.FullName('Lia-MirageRaceway'))") is None  # so wäre es falsch

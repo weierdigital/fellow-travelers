@@ -72,7 +72,7 @@ local function OnTooltipShow(tt)
   if tt.wfId == id and tt.wfLines == lines then return end
   busy = true
   local ok = pcall(function()
-    if ns:AddTooltipLines(tt, ns:Find(ns.FullName(leader)), L["Leader %s"]:format(ns.ShortName(ns.FullName(leader)))) then
+    if ns:AddTooltipLines(tt, ns:Find((ns.FullName(leader))), L["Leader %s"]:format(ns.ShortName(ns.FullName(leader)))) then
       tt:Show()
     end
   end)
