@@ -1,6 +1,15 @@
-# Fellow Travelers
+<p align="center"><img src="docs/curseforge/logo.png" width="160" alt="Fellow Travelers logo"></p>
 
-**Remember who you enjoy playing with, and who you'd rather not.**
+<h1 align="center">Fellow Travelers</h1>
+
+<p align="center"><b>Remember who you enjoy playing with, and who you'd rather not.</b></p>
+
+<p align="center">
+  <a href="https://github.com/weierdigital/fellow-travelers/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/weierdigital/fellow-travelers"></a>
+  <a href="https://github.com/weierdigital/fellow-travelers/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/weierdigital/fellow-travelers/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="WoW: Forever" src="https://img.shields.io/badge/WoW-Forever%201.60.1-blue">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+</p>
 
 A World of Warcraft addon for **WoW: Forever**. Rate the people you group with: 1 to 5 stars, a few tags like
 "Friendly / helpful" or "AFK", and a private note. Fellow Travelers shows it wherever you meet players again: in
@@ -10,6 +19,14 @@ tooltips, in chat, in the group finder and the moment someone joins your group. 
 
 Download: CurseForge (link follows after approval) or the
 [latest release](https://github.com/weierdigital/fellow-travelers/releases) here on GitHub.
+
+## Screenshots
+
+| Chronicle | Profile |
+|---|---|
+| ![Chronicle](docs/screenshots/chronicle.png) | ![Profile](docs/screenshots/profile.png) |
+| **Tooltip** | **Chat** |
+| ![Tooltip](docs/screenshots/tooltip.png) | ![Chat](docs/screenshots/chat.png) |
 
 ## Features
 
