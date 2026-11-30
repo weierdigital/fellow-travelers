@@ -17,6 +17,11 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
   - `LFG.lua`: Anbindung an das Fremd-Addon „LFG - How It Should Be“ (`LFGEnhanced`): `hooksecurefunc` auf
     `LFGEnhanced.PopulateListingTooltip(tooltip, entry)` ergänzt Sterne/Markierungen/Notiz bekannter Anführer und
     Mitglieder. Nur lesen, an dem Addon nichts ändern; fehlt es, passiert nichts (`## OptionalDeps`).
+  - `Locales.lua`, `L_deDE.lua`, `L_frFR.lua`: Sprache der Oberfläche (siehe Regeln).
+  - `Daten.lua`: Export/Import als Text (`ns:ExportText`/`ns:ImportText`, Format `FT1`, Felder mit `~`, `%XX`;
+    Import führt nie Code aus, ergänzt nur) und Beispieldaten `/wf demo` (`ns.demo`: tauscht `db.players` und
+    `ns.session` nur im Speicher; `PLAYER_LOGOUT` stellt zurück, darum steht die Datei vor `Group.lua`).
+  - `GrussStile.lua`: Texte der Botenrabe-Stile rp/pro.
   - `Main.lua`: Hauptfenster (`PortraitFrameTemplate`, 720x520, Reiter unten `PanelTabButtonTemplate`). Module melden
     sich mit `ns:AddTab(id, label, build, show)` an; `ns:ShowTab`, `ns:ToggleMain`, `ns:CloseMain`, `ns:SetSubtitle`.
   - `Editor.lua`: gemeinsame Bausteine (`ns:StarPicker`, `ns:Check`, `ns:Button`, `ns:Chip`) und das
@@ -32,6 +37,9 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
   - `Group.lua`: Gruppe beobachten (Treffen, Beitrittswarnung) und Reiter „Gruppe“ (nach dem Dungeon von selbst):
     je Spieler eine kompakte Zeile, nach Rolle sortiert, scrollt; gespeichert mit „Speichern“ und beim Schließen.
     Tab springt zur nächsten Notiz. Raid (`s.raid`, `ns:IsRaidContact`): der Addon flüstert nie von selbst.
+    Beitritt bewerteter Spieler: Ton (`ns:JoinSound`), bei 1-2 Sternen im Raid Rückfrage-Fenster an den Raidleiter
+    (`ns:OfferTellLeader`, nie ohne Bestätigung). Vote-Kick: `LFG_BOOT_PROPOSAL_UPDATE` merkt Ziel und Grund, beim
+    nächsten Roster-Update ohne das Ziel Markierung `kicked` (`ns:MarkKicked`).
     Die Gruppe (`ns.session`) übersteht `/reload`: bei `PLAYER_LOGOUT` nach `db.group`, beim Laden zurück, wenn ein
     Mitspieler wieder da ist (max. 3 h). Nach dem Dungeon fragt es nur, wenn noch jemand unbewertet ist.
   - `Gruss.lua`: Botenrabe. Jede Sterne-Bewertung über `ns:Rate` legt einen Brief in `ns.outbox` (neuester Stand je
@@ -67,7 +75,15 @@ Nur lokal, keine Daten an andere Spieler. Kein Arbeitsstand in dieser Datei.
   Geblockte Aktionen landen in `WeggefaehrtenDB.blocked` und im Selbsttest.
 - **Geheime Werte (12.x):** Namen, GUIDs, Level vor Vergleich/Speichern mit `ns.Secret`/`ns.Clean` prüfen.
 - **WoW-Schrift:** keine Zeichen →, ≈, ★, … in Texten; Sterne sind Texturen (`ns.Stars`).
-- Texte auf Deutsch, einfach.
+- **Name:** „Fellow Travelers“ (englisch, Projektseite), deutsch „Weggefährten“ (`ns.TITLE`, `## Title-deDE`).
+  Ordner, SavedVariables und `/wf` bleiben `Weggefaehrten`.
+- **Sprache der Oberfläche:** im Code stehen englische Texte als `L["..."]` (`Locales.lua`), Übersetzungen in
+  `L_deDE.lua` und `L_frFR.lua` (Schlüssel = englischer Text). Neuer Text = Eintrag in beiden Dateien; der Test
+  `test_every_ui_text_has_german_and_french` prüft das. Feste Tabellen (Markierungen, Sterne, Rollen) übersetzt
+  `ns:ApplyLocale` einmal nach dem Laden. Sprache: Option `uiLang` (Automatisch = Spielsprache), gilt nach `/reload`.
+  Texte einfach halten. Selbsttest/Diagnose nur Englisch.
+- **Botenrabe-Stile:** `greetStyle` = relaxed (Grundtexte `Gruss.lua`), rp, pro (`GrussStile.lua`, je de/en/fr).
+  Fehlende Teile fallen auf die Grundtexte zurück. Spieler ohne eigene Sprache bekommen die Sprache der Oberfläche.
 - SavedVariables nie schreiben, solange WoW läuft.
 
 ## Veröffentlichen

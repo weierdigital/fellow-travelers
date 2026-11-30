@@ -1,9 +1,11 @@
 ## Interface: 16001
-## Title: Weggefährten
+## Title: Fellow Travelers
+## Title-deDE: Weggefährten
 ## Notes: Rate the players you meet: 1-5 stars, tags and notes, shown in tooltips, chat and the group finder.
 ## Notes-deDE: Bewerte deine Mitspieler mit 1-5 Sternen, Markierungen und Notizen. Sichtbar im Tooltip, Chat und Gruppenfinder.
+## Notes-frFR: Note les joueurs que tu croises : 1-5 étoiles, marques et notes, visibles dans les infobulles, le chat et la recherche de groupe.
 ## Author: Carsten Weier
-## Version: 0.5.0
+## Version: 0.6.0
 ## X-License: MIT
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: Weggefaehrten_OnCompartmentClick
@@ -14,7 +16,11 @@
 ## Category-deDE: Gruppe
 ## Category-enUS: Group
 
+Locales.lua
+L_deDE.lua
+L_frFR.lua
 Core.lua
+Daten.lua
 Tooltip.lua
 Finder.lua
 LFG.lua
@@ -23,6 +29,7 @@ Main.lua
 Row.lua
 Menu.lua
 Group.lua
+GrussStile.lua
 Gruss.lua
 Wiedersehen.lua
 Social.lua

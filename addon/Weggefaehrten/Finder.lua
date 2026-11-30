@@ -3,6 +3,7 @@
 -- Statt einzelne Funktionen zu haken, wird gesucht: ein Eintrag ist ein Frame im Gruppenfinder mit resultID
 -- (am Frame oder in seinen Listendaten); den Namen liefert C_LFGList.GetSearchResultInfo(resultID).leaderName.
 local _, ns = ...
+local L = ns.L
 
 local ROOTS = { "LFGBrowseFrame", "LFGListFrame", "LFGParentFrame", "PVEFrame" }
 local TOOLTIPS = { "GameTooltip", "LFGBrowseSearchEntryTooltip" }
@@ -71,13 +72,13 @@ local function OnTooltipShow(tt)
   if tt.wfId == id and tt.wfLines == lines then return end
   busy = true
   local ok = pcall(function()
-    if ns:AddTooltipLines(tt, ns:Find(ns.FullName(leader)), "Leiter " .. ns.ShortName(ns.FullName(leader))) then
+    if ns:AddTooltipLines(tt, ns:Find(ns.FullName(leader)), L["Leader %s"]:format(ns.ShortName(ns.FullName(leader)))) then
       tt:Show()
     end
   end)
   busy = false
   tt.wfId, tt.wfLines = id, tt.NumLines and tt:NumLines() or 0
-  if not ok and ns.debug then ns:Print("Tooltip im Gruppenfinder: Fehler") end
+  if not ok and ns.debug then ns:Print("Group finder tooltip: error") end
 end
 
 local function HookTooltips()
@@ -238,6 +239,6 @@ function ns:Diagnose()
   ns.db.diag = diag
   ns.diagUntil = time() + 180
   HookTooltips()
-  ns:Print("Diagnose läuft 3 Minuten: Gruppenfinder offen lassen, nach einer Gruppe suchen und mit der Maus über "
-    .. "2-3 Einträge fahren (Gruppen und Spieler). Danach /reload, dann kann Claude es lesen.")
+  ns:Print("Diagnosis runs for 3 minutes: keep the group finder open, search, hover 2-3 entries "
+    .. "(groups and players). Then /reload.")
 end

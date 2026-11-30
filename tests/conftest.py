@@ -43,6 +43,8 @@ end
 function InCombatLockdown() return _inCombat end
 function GetNormalizedRealmName() return "Everlook" end
 function GetRealmName() return "Everlook" end
+_locale = "deDE"
+function GetLocale() return _locale end
 function GetRealZoneText() return "Sturmwind" end
 function IsInInstance() return _instance[1], _instance[2] end
 function GetInstanceInfo() return _instance[3] end

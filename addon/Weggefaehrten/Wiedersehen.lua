@@ -4,6 +4,7 @@
 --   Bei 5 Sternen flüstert der Botenrabe kurz „wieder zusammen!“ in der Sprache des Spielers (Option reunionWhisper),
 --   höchstens alle 6 Stunden je Spieler (p.reunion), nie im Kampf oder während eines Bosskampfs.
 local _, ns = ...
+local L = ns.L
 
 local INITIAL_SECONDS = 5        -- wer so kurz nach dem Bilden dabei ist, gehört zur Startaufstellung
 local CHECK_DELAY = 3            -- Gruppen-Check, wenn die Aufstellung komplett ist
@@ -21,11 +22,12 @@ function ns:OnMemberJoined(p, s)
   local sum = ns:Summary(p)
   if not (sum.stars and sum.stars >= 4) then return end
   local initial = s.fresh and time() - s.id < INITIAL_SECONDS
+  ns:JoinSound(true)
   if ns:Opt("reunionNotice") and not (initial and ns:Opt("groupCheck")) then
-    ns:Print(("|cff66ff99Wiedersehen:|r %s ist in deiner Gruppe %s %s%s"):format(ns.ColoredName(p),
+    ns:Print(L["|cff66ff99Reunion:|r %s is in your group %s %s%s"]:format(ns.ColoredName(p),
       ns.Stars(sum.stars, 12), ns.StarLabel(sum.stars), sum.note and (" |cffccccaa\"" .. sum.note .. "\"|r") or ""))
   end
-  if sum.stars == 5 and ns:Opt("reunionWhisper") and not Busy() and not s.raid and not IsInRaid()
+  if sum.stars == 5 and ns:Opt("reunionWhisper") and not Busy() and not ns.demo and not s.raid and not IsInRaid()
     and time() - (p.reunion or 0) >= REUNION_PAUSE and ns.Whisper then
     local name = p.name:match("^[^%-]+")
     if ns:Whisper(ns:ReunionText(name, ns.Lang(p)), p.name) then p.reunion = time() end
@@ -36,7 +38,7 @@ end
 function ns:GroupCheck(s, manual)
   s = s or ns.session
   if not s or #s.order == 0 then
-    if manual then ns:Print("Du bist in keiner Gruppe.") end
+    if manual then ns:Print(L["You are not in a group."]) end
     return nil
   end
   local known, sum, fav, avoid = 0, 0, {}, {}
@@ -52,14 +54,14 @@ function ns:GroupCheck(s, manual)
     end
   end
   if known == 0 then
-    if manual then ns:Print("Gruppen-Check: hier kennst du noch niemanden.") end
+    if manual then ns:Print(L["Group check: you don't know anyone here yet."]) end
     return ""
   end
-  local parts = { ("%d von %d kennst du"):format(known, #s.order),
-                  ("Schnitt %.1f"):format(sum / known):gsub("%.", ",") .. " " .. ns.Stars(1, 10) }
-  if #fav > 0 then parts[#parts + 1] = "|cff66ff99Lieblinge:|r " .. table.concat(fav, ", ") end
-  if #avoid > 0 then parts[#parts + 1] = "|cffff6060gemieden:|r " .. table.concat(avoid, ", ") end
-  local line = "Gruppen-Check: " .. table.concat(parts, " · ")
+  local parts = { L["you know %d of %d"]:format(known, #s.order),
+                  L["average %s"]:format(ns.Dec(sum / known)) .. " " .. ns.Stars(1, 10) }
+  if #fav > 0 then parts[#parts + 1] = L["|cff66ff99Favorites:|r "] .. table.concat(fav, ", ") end
+  if #avoid > 0 then parts[#parts + 1] = L["|cffff6060avoided:|r "] .. table.concat(avoid, ", ") end
+  local line = L["Group check: "] .. table.concat(parts, " · ")
   ns:Print(line)
   return line
 end

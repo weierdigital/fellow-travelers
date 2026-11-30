@@ -10,6 +10,7 @@
 -- Jeder Spieler bekommt pro Gruppe (sonst pro MERGE_SECONDS) höchstens einen Brief (p.greet, gespeichert).
 -- 1 Stern kann den Spieler danach auf die Ignorierliste setzen (Option ignoreOneStar).
 local _, ns = ...
+local L = ns.L
 
 local MAX_LEN = 255  -- Grenze einer Chatnachricht (Bytes; Umlaute zählen doppelt)
 local DEBOUNCE = 20  -- Sekunden ohne weitere Änderung, dann fliegt der Rabe auch bei offenem Fenster
@@ -275,7 +276,23 @@ for _, t in pairs(T) do
 end
 ns.GREET_TEXTS = T
 
-local function Texts(lang) return T[lang or "de"] or T.de end
+-- Stile (GrussStile.lua): fehlende Teile kommen aus den Grundtexten derselben Sprache
+for _, byLang in pairs(ns.GREET_STYLE_TEXTS or {}) do
+  for lang, t in pairs(byLang) do
+    t.OPENER[1] = t.OPENER[2]
+    t.CORE[1] = t.CORE[2]
+    t.CLOSER[1] = t.CLOSER[2]
+    if t.CORE_DUNGEON then t.CORE_DUNGEON[1] = t.CORE_DUNGEON[2] end
+    setmetatable(t, { __index = T[lang] })
+  end
+end
+
+-- style: "relaxed" (Grundtexte), "rp" oder "pro"; ohne Angabe die Option greetStyle
+local function Texts(lang, style)
+  style = style or ns:Opt("greetStyle")
+  local styled = ns.GREET_STYLE_TEXTS and ns.GREET_STYLE_TEXTS[style or ""]
+  return (styled and styled[lang or "de"]) or T[lang or "de"] or T.de
+end
 
 local BAD_TAGS = { "ninja", "toxisch", "leaver", "afk" }
 
@@ -304,9 +321,9 @@ local function Core(t, stars, g)
   return Pick(t.CORE[stars][g.role or "NONE"] or t.CORE[stars].NONE)
 end
 
--- Text des Flüsterns. g = { name, stars 1-5, role, class, tags, dungeon, ignore, lang }
+-- Text des Flüsterns. g = { name, stars 1-5, role, class, tags, dungeon, ignore, lang, style }
 function ns:GreetingText(g)
-  local t = Texts(g.lang)
+  local t = Texts(g.lang, g.style)
   local stars = math.max(1, math.min(5, g.stars))
   local myClass = ns.Clean((select(2, UnitClass("player"))))
   local parts = { (ICON[stars] or "") .. Pick(t.OPENER[stars]):format(g.name or "du"), Core(t, stars, g) }
@@ -324,8 +341,8 @@ function ns:GreetingText(g)
 end
 
 -- Wiedersehens-Gruß (Wiedersehen.lua) in der Sprache des Spielers
-function ns:ReunionText(name, lang)
-  return Pick(Texts(lang).REUNION):format(name or "")
+function ns:ReunionText(name, lang, style)
+  return Pick(Texts(lang, style).REUNION):format(name or "")
 end
 
 -- Rabenschlag ---------------------------------------------------------------------------------------
@@ -344,6 +361,7 @@ end
 local gen = 0
 -- Aus ns:Rate: Brief für p vormerken (immer der neueste Stand der Bewertung e)
 function ns:QueueGreeting(p, e)
+  if ns.demo then return end -- Beispieldaten: nie flüstern
   if not (ns:Opt("greetWhisper") or ns:Opt("ignoreOneStar")) then return end
   if not (p and p.name and e and e.stars) then return end
   local sess = ns:SessionOf(p)
@@ -388,7 +406,8 @@ function ns:FlushGreetings()
   if InInstance() then
     if not ns.ravenWaiting then
       ns.ravenWaiting = true
-      ns:Print(("Dein Botenrabe wartet, bis du die Instanz verlassen hast (%d Brief%s)."):format(n, n == 1 and "" or "e"))
+      ns:Print(n == 1 and L["Your raven waits until you leave the instance (1 letter)."]
+        or L["Your raven waits until you leave the instance (%d letters)."]:format(n))
     end
     return 0
   end
@@ -411,21 +430,22 @@ function ns:FlushGreetings()
           sent = sent + 1
           names[#names + 1] = ns.ShortName(target)
         else
-          ns:Print("Brief an " .. ns.ShortName(target) .. " ließ sich nicht senden.")
+          ns:Print(L["Letter to %s could not be sent."]:format(ns.ShortName(target)))
         end
       end
       p.greet = { t = time(), gs = g.gs, stars = stars }
       if ignore then
         -- nach dem Flüstern, damit der Brief noch rausgeht
         C_Timer.After(1, function()
-          if Ignore(target) then ns:Print(ns.ShortName(target) .. " steht jetzt auf deiner Ignorierliste.") end
+          if Ignore(target) then ns:Print(L["%s is now on your ignore list."]:format(ns.ShortName(target))) end
         end)
         ignored[#ignored + 1] = target
       end
     end
   end
   if sent > 0 then
-    ns:Print(("Dein Botenrabe ist unterwegs: %d Brief%s (%s)."):format(sent, sent == 1 and "" or "e", table.concat(names, ", ")))
+    ns:Print(sent == 1 and L["Your raven is on its way: 1 letter (%s)."]:format(table.concat(names, ", "))
+      or L["Your raven is on its way: %d letters (%s)."]:format(sent, table.concat(names, ", ")))
   end
   return sent
 end
@@ -459,14 +479,18 @@ ns:On("PLAYER_REGEN_ENABLED", function()
   if ns.flushAfterCombat then ns.flushAfterCombat = nil ns:FlushGreetings() end
 end)
 
--- /wf gruss [en|fr]: ein Beispiel je Sternzahl, nur im eigenen Chat. /wf gruss leeren: wartende Briefe verwerfen.
+-- /wf gruss [de|en|fr] [rp|pro|relaxed]: ein Beispiel je Sternzahl, nur im eigenen Chat. /wf gruss leeren: wartende Briefe verwerfen.
 function ns:PreviewGreetings(arg)
-  local lang = arg and ns.LANG_BY_ID[arg] and arg or "de"
-  if arg == "leeren" then
+  local lang, style = ns:DefaultWhisperLang(), nil
+  for word in (arg or ""):gmatch("%S+") do
+    if ns.LANG_BY_ID[word] then lang = word end
+    if ns.GREET_STYLE_TEXTS[word] or word == "relaxed" then style = word end
+  end
+  if arg == "leeren" or arg == "clear" then
     local n = Pending()
     wipe(ns.outbox)
     ns.ravenWaiting = nil
-    ns:Print(n .. " wartende Briefe verworfen.")
+    ns:Print(L["%d waiting letters discarded."]:format(n))
     return
   end
   local s = ns.session or ns.lastSession
@@ -476,12 +500,12 @@ function ns:PreviewGreetings(arg)
     { name = "Vexa", role = "DAMAGER", class = "MAGE" }, { name = "Gorn", role = "DAMAGER", class = "HUNTER" },
     { name = "Zul", role = "TANK", class = "DRUID", ignore = ns:Opt("ignoreOneStar") },
   }
-  ns:Print("So klingen deine Flüsternachrichten (nur für dich sichtbar"
-    .. (ns:Opt("greetMid") and "):" or "; geschickt werden nur 5 und 1 Stern):"))
+  ns:Print(ns:Opt("greetMid") and L["This is how your whispers sound (only you see this):"]
+    or L["This is how your whispers sound (only you see this; only 5 and 1 star are sent):"])
   for i, g in ipairs(samples) do
-    g.stars, g.dungeon, g.lang = 6 - i, dungeon, lang
+    g.stars, g.dungeon, g.lang, g.style = 6 - i, dungeon, lang, style
     ns:Print(ns.Stars(g.stars, 10) .. " |cffff80ff" .. ns:GreetingText(g) .. "|r")
   end
   local n = Pending()
-  if n > 0 then ns:Print(n .. " Brief(e) warten noch. /wf gruss leeren verwirft sie.") end
+  if n > 0 then ns:Print(L["%d letters still waiting. /wf greet clear discards them."]:format(n)) end
 end

@@ -7,55 +7,62 @@
 --                                 note, lvl, role, zone, me, myLvl } } }
 -- Die Indizes byGuid/byName werden beim Laden aus players gebaut und nie gespeichert.
 local ADDON, ns = ...
+local L = ns.L
 
 ns.ADDON = ADDON
 ns.MERGE_SECONDS = 30 * 60      -- erneute Bewertung innerhalb dieser Zeit ändert den Eintrag statt einen neuen anzulegen
 ns.NOTE_MAX = 500
 
 ns.TAGS = {
-  { id = "ninja",   short = "Ninja",   text = "Ninja-Looter",        bad = true },
-  { id = "afk",     short = "AFK",     text = "AFK / passiv",        bad = true },
-  { id = "toxisch", short = "Toxisch", text = "Toxisch",             bad = true },
-  { id = "leaver",  short = "Leaver",  text = "Verlässt die Gruppe", bad = true },
-  { id = "tank",    short = "Tank",    text = "Guter Tank" },
-  { id = "heal",    short = "Heiler",  text = "Guter Heiler" },
-  { id = "dd",      short = "Schaden", text = "Guter Schaden" },
-  { id = "nett",    short = "Nett",    text = "Freundlich / hilfsbereit" },
+  { id = "ninja",   short = "Ninja",  text = "Ninja looter",       bad = true },
+  { id = "afk",     short = "AFK",    text = "AFK / passive",      bad = true },
+  { id = "toxisch", short = "Toxic",  text = "Toxic",              bad = true },
+  { id = "leaver",  short = "Leaver", text = "Leaves the group",   bad = true },
+  { id = "tank",    short = "Tank",   text = "Good tank" },
+  { id = "heal",    short = "Healer", text = "Good healer" },
+  { id = "dd",      short = "Damage", text = "Good damage" },
+  { id = "nett",    short = "Nice",   text = "Friendly / helpful" },
+  { id = "kicked",  short = "Kicked", text = "Vote-kicked",        bad = true }, -- setzt Group.lua von selbst
 }
 ns.TAG_BY_ID = {}
 for _, tag in ipairs(ns.TAGS) do ns.TAG_BY_ID[tag.id] = tag end
 
-ns.STAR_TEXT = { "Nie wieder", "Schlecht", "Durchschnitt", "Gut", "Sehr gut, gerne wieder" }
+-- Texte auf Englisch; ns:ApplyLocale (Locales.lua) übersetzt sie nach dem Laden
+ns.STAR_TEXT = { "Never again", "Bad", "Average", "Good", "Very good, gladly again" }
 ns.STAR_COLOR = { "ff4040", "ff9933", "ffff66", "99ff66", "33ff99" }
-ns.ROLE_TEXT = { TANK = "Tank", HEALER = "Heiler", DAMAGER = "Schaden" }
+ns.ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 
--- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = Deutsch)
+-- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = wie die Oberfläche)
 ns.LANGS = {
-  { id = "de", short = "DE", text = "Deutsch",     name = "Deutsch" },
-  { id = "en", short = "EN", text = "English",     name = "Englisch" },
-  { id = "fr", short = "FR", text = "Français",    name = "Französisch" },
+  { id = "de", short = "DE", text = "Deutsch",     name = "German" },
+  { id = "en", short = "EN", text = "English",     name = "English" },
+  { id = "fr", short = "FR", text = "Français",    name = "French" },
 }
 ns.LANG_BY_ID = {}
 for _, l in ipairs(ns.LANGS) do ns.LANG_BY_ID[l.id] = l end
 
 function ns.Lang(p)
   local id = p and p.lang
-  return ns.LANG_BY_ID[id or ""] and id or "de"
+  return ns.LANG_BY_ID[id or ""] and id or ns:DefaultWhisperLang()
 end
 
 function ns:SetLang(p, id)
   if not (p and ns.LANG_BY_ID[id]) then return end
-  p.lang = id ~= "de" and id or nil
+  p.lang = id
   if ns.OnChanged then ns:OnChanged(p) end
 end
 
 ns.DEFAULTS = {
-  warnJoin = true,      -- Chat-Warnung, wenn ein schlecht bewerteter Spieler in die Gruppe kommt
+  warnJoin = true,
+  joinSound = true,     -- Ton, wenn jemand Bewertetes dazukommt (gut: Glocke, schlecht: Warnton)
+  tellLeader = true,    -- Raid: bei 1-2 Sternen fragen, ob der Raidleiter einen Hinweis bekommt
+  markKicks = true,     -- per Abstimmung Rausgewählte bekommen die Markierung „Vote-kicked“      -- Chat-Warnung, wenn ein schlecht bewerteter Spieler in die Gruppe kommt
   warnBelow = 2,        -- bis zu wie vielen Sternen gewarnt wird
   afterDungeon = true,  -- nach dem Dungeon das Bewertungsfenster zeigen
   logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
   chatStars = true,
   greetWhisper = false, -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua); ab Werk aus
+  greetStyle = "relaxed", -- Botenrabe: relaxed (entspannt), rp (Rollenspiel), pro (ehrgeizig), GrussStile.lua
   greetMid = false,     -- auch bei 2-4 Sternen flüstern (sonst nur 5 und 1)
   ignoreOneStar = false, -- 1 Stern: nach dem Brief auf die Ignorierliste setzen; ab Werk aus
   groupCheck = true,    -- beim Bilden einer Gruppe eine Zeile: wen kennst du hier? (Wiedersehen.lua)
@@ -78,7 +85,7 @@ end
 ns.Clean = Clean
 
 function ns:Print(msg)
-  DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffWeggefährten|r: " .. tostring(msg))
+  DEFAULT_CHAT_FRAME:AddMessage("|cff66ccff" .. ns.TITLE .. "|r: " .. tostring(msg))
 end
 
 -- Events --------------------------------------------------------------------------------------------
@@ -157,7 +164,7 @@ function ns.Stars(n, size)
 end
 
 function ns.StarLabel(n)
-  if not n or n < 1 then return "|cff999999noch nicht bewertet|r" end
+  if not n or n < 1 then return "|cff999999" .. L["not rated yet"] .. "|r" end
   return "|cff" .. ns.STAR_COLOR[n] .. ns.STAR_TEXT[n] .. "|r"
 end
 
@@ -191,7 +198,15 @@ end
 ns:On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
   ns:InitDB()
+  ns:ApplyLocale()
   ns:Prune()
+end)
+
+-- Erster Start: eine Zeile, wie es geht
+ns:On("PLAYER_LOGIN", function()
+  if not ns.db or ns.db.welcomed then return end
+  ns.db.welcomed = true
+  ns:Print(L["Welcome! /wf opens the window. Right-click a player > Rate, right-click yourself > Rate group."])
 end)
 
 -- Spieler finden, ohne etwas anzulegen
@@ -466,7 +481,7 @@ end
 function ns:RateInfo(info, data)
   local p = ns:Resolve(info)
   if not p then
-    ns:Print("Dieser Spieler lässt sich gerade nicht lesen (im Kampf?). Bitte später noch einmal.")
+    ns:Print(L["Can't read this player right now (in combat?). Try again later."])
     return nil
   end
   data.level = data.level or info.level
@@ -481,13 +496,28 @@ SLASH_WEGGEFAEHRTEN2 = "/weggefaehrten"
 SlashCmdList.WEGGEFAEHRTEN = function(msg)
   msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local cmd = msg:lower()
-  if cmd == "gruppe" then
+  if cmd == "gruppe" or cmd == "group" then
     ns:OpenGroupRating(true)
-  elseif cmd:match("^gru") then
+  elseif cmd:match("^gru") or cmd:match("^greet") then
     ns:PreviewGreetings(cmd:match("^%S+%s+(.+)$"))
+  elseif cmd:match("^rate ") or cmd:match("^bewerten ") then
+    -- /wf rate <Name> <1-5> [Notiz]
+    local name, stars, note = msg:match("^%S+%s+(%S+)%s+(%d)%s*(.*)$")
+    stars = tonumber(stars)
+    if not (name and stars and stars >= 1 and stars <= 5) then
+      ns:Print(L["Usage: /wf rate <name> <1-5> [note]"])
+    elseif ns:RateInfo({ name = name }, { stars = stars, note = note ~= "" and note or nil }) then
+      ns:Print(L["%s rated: %s"]:format(name, ns.Stars(stars, 12)))
+    end
+  elseif cmd == "export" then
+    ns:OpenExport()
+  elseif cmd == "import" then
+    ns:OpenImport()
+  elseif cmd == "demo" then
+    ns:ToggleDemo()
   elseif cmd == "check" then
     ns:GroupCheck(nil, true)
-  elseif cmd == "optionen" or cmd == "einstellungen" or cmd == "config" then
+  elseif cmd == "optionen" or cmd == "einstellungen" or cmd == "config" or cmd == "options" then
     ns:OpenSettings()
   elseif cmd == "test" then
     ns:SelfTest()
@@ -495,10 +525,11 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
     ns:Diagnose()
   elseif cmd == "debug" then
     ns.debug = not ns.debug
-    ns:Print("Fehlermeldungen der Anbindungen " .. (ns.debug and "an" or "aus") .. ".")
+    ns:Print("Debug messages " .. (ns.debug and "on" or "off") .. ".")
   elseif cmd == "hilfe" or cmd == "help" then
-    ns:Print("/wf  Fenster öffnen · /wf <Name>  Spieler suchen · /wf gruppe  aktuelle Gruppe bewerten · /wf check  wen kennst du hier? · /wf optionen · /wf gruss  Briefe ansehen · /wf test  Selbsttest · /wf diag  Gruppenfinder untersuchen")
-    ns:Print("Rechtsklick auf ein Spielerporträt > Weggefährten: Sterne, Markierungen, Notiz.")
+    ns:Print(L["/wf  open window · /wf <name>  find player · /wf group  rate current group · /wf check  who do you know here? · /wf options · /wf greet  preview whispers"])
+    ns:Print(L["Right-click a player portrait > Rate: stars, tags, note."])
+    ns:Print(L["/wf rate <name> <1-5> [note] · /wf export · /wf import · /wf demo"])
   else
     ns:OpenChronik(nil, msg ~= "" and msg or nil)
   end
@@ -514,10 +545,10 @@ end
 function Weggefaehrten_OnCompartmentEnter(_, frame)
   if not GameTooltip then return end
   GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
-  GameTooltip:SetText("Weggefährten")
-  GameTooltip:AddLine("Linksklick: öffnen", 1, 1, 1)
-  GameTooltip:AddLine("Rechtsklick: Optionen", 1, 1, 1)
-  if ns.session then GameTooltip:AddLine("/wf gruppe: aktuelle Gruppe bewerten", 0.7, 0.7, 0.7) end
+  GameTooltip:SetText(ns.TITLE)
+  GameTooltip:AddLine(L["Left-click: open"], 1, 1, 1)
+  GameTooltip:AddLine(L["Right-click: options"], 1, 1, 1)
+  if ns.session then GameTooltip:AddLine(L["/wf group: rate current group"], 0.7, 0.7, 0.7) end
   GameTooltip:Show()
 end
 

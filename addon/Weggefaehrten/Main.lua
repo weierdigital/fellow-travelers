@@ -2,6 +2,7 @@
 -- Gruppe · Chronik · Optionen. Jedes Modul meldet seinen Reiter mit ns:AddTab an und baut seinen Inhalt in das
 -- übergebene Panel. Feste Größe, verschiebbar, Position wird gemerkt, Esc schließt.
 local _, ns = ...
+local L = ns.L
 
 local W, H = 720, 520
 local main
@@ -39,9 +40,9 @@ local function Build()
   f:SetScript("OnDragStart", function(self) self:StartMoving() end)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePosition(self) end)
   if UISpecialFrames then table.insert(UISpecialFrames, "WeggefaehrtenMain") end
-  if f.SetTitle then f:SetTitle("Weggefährten") end
+  if f.SetTitle then f:SetTitle(ns.TITLE) end
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight") -- Ersatz, falls die Vorlage keinen Titel hat
-  if f.SetTitle then f.title:Hide() else f.title:SetPoint("TOP", f, "TOP", 0, -5) f.title:SetText("Weggefährten") end
+  if f.SetTitle then f.title:Hide() else f.title:SetPoint("TOP", f, "TOP", 0, -5) f.title:SetText(ns.TITLE) end
   local portrait = (f.PortraitContainer and f.PortraitContainer.portrait) or rawget(f, "portrait")
   if portrait then portrait:SetTexture("Interface\\Icons\\INV_Misc_Book_09") end
   f.fill = f:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -63,7 +64,7 @@ local function Build()
     f.panels[t.id] = p
     local b = CreateFrame("Button", "WeggefaehrtenMainTab" .. i, f, "PanelTabButtonTemplate")
     b:SetID(i)
-    b:SetText(t.label)
+    b:SetText(L[t.label])
     if i == 1 then b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2) else b:SetPoint("LEFT", f.tabButtons[i - 1], "RIGHT", 4, 0) end
     b:SetScript("OnClick", function() ns:ShowTab(t.id) end)
     if PanelTemplates_TabResize then PanelTemplates_TabResize(b, 0) end

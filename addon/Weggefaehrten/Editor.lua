@@ -1,5 +1,6 @@
 -- Weggefährten: Bewertungsfenster für einen Spieler (Sterne, Markierungen, Notiz) und gemeinsame Bausteine.
 local _, ns = ...
+local L = ns.L
 
 local STAR_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
 
@@ -126,6 +127,7 @@ local function Heading(f, text, y)
   line:SetHeight(1)
   line:SetPoint("LEFT", h, "RIGHT", 8, 0)
   line:SetPoint("RIGHT", f, "RIGHT", -18, 0)
+  h.line = line
   return h
 end
 
@@ -172,11 +174,12 @@ local function LogRow(f, i)
   r.text:SetWidth(LOG_W - 70)
   r.text:SetJustifyH("LEFT")
   r.text:SetSpacing(2)
-  r.del = SmallButton(r, "Löschen", function()
-    StaticPopup_Show("WEGGEFAEHRTEN_DELETE_ENTRY", ns.Date(r.entry.t), nil, { p = r.player, e = r.entry })
+  r.del = SmallButton(r, L["Delete"], function()
+    StaticPopup_Show("WEGGEFAEHRTEN_DELETE_ENTRY", L["Delete the entry from %s?"]:format(ns.Date(r.entry.t)), nil,
+      { p = r.player, e = r.entry })
   end)
   r.del:SetPoint("TOPRIGHT", r, "TOPRIGHT", -2, -2)
-  r.edit = SmallButton(r, "Bearbeiten", function() ns:OpenEditor(nil, r.player, r.entry) end)
+  r.edit = SmallButton(r, L["Edit"], function() ns:OpenEditor(nil, r.player, r.entry) end)
   r.edit:SetPoint("TOPRIGHT", r.del, "BOTTOMRIGHT", 0, -2)
   f.logRows[i] = r
   return r
@@ -187,7 +190,7 @@ local function RefreshLog(f)
   local p = row.player
   local entries = p and p.entries or {}
   local current = row.entry or (p and ns:CurrentRating(p, row.session))
-  f.logEmpty:SetText(#entries == 0 and "|cff999999Ihr trefft euch zum ersten Mal.|r" or "")
+  f.logEmpty:SetText(#entries == 0 and L["|cff999999You meet for the first time.|r"] or "")
   local y, shown = 0, 0
   for i = #entries, 1, -1 do
     local e = entries[i]
@@ -215,17 +218,16 @@ local function RefreshFacts(f)
   if p then
     local s = ns:Summary(p)
     if s.ratings > 0 then
-      facts[#facts + 1] = (("%d Bewertung%s, Schnitt %.1f"):format(s.ratings, s.ratings == 1 and "" or "en", s.avg)
-        :gsub("%.(%d)$", ",%1"))
+      facts[#facts + 1] = ns:RatingsText(s)
     end
-    if s.meetings > 0 then facts[#facts + 1] = s.meetings .. "x in der Gruppe" end
+    if s.meetings > 0 then facts[#facts + 1] = L["%dx in the group"]:format(s.meetings) end
     if p.old and #p.old > 0 then
       local old = {}
       for i, n in ipairs(p.old) do old[i] = ns.ShortName(n) end
-      facts[#facts + 1] = "früher: " .. table.concat(old, ", ")
+      facts[#facts + 1] = L["formerly: "] .. table.concat(old, ", ")
     end
   end
-  f.facts:SetText(#facts > 0 and ("|cffaaaaaa" .. table.concat(facts, " · ") .. "|r") or "|cff888888noch unbekannt|r")
+  f.facts:SetText(#facts > 0 and ("|cffaaaaaa" .. table.concat(facts, " · ") .. "|r") or L["|cff888888unknown so far|r"])
 end
 
 local function BuildEditor()
@@ -242,7 +244,7 @@ local function BuildEditor()
   f:SetScript("OnDragStart", function(self) self:StartMoving() end)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePosition(self) end)
   if UISpecialFrames then table.insert(UISpecialFrames, "WeggefaehrtenEditor") end -- Esc schließt
-  if f.SetTitle then f:SetTitle("Weggefährten") end
+  if f.SetTitle then f:SetTitle(ns.TITLE) end
   f.portrait = (f.PortraitContainer and f.PortraitContainer.portrait) or rawget(f, "portrait")
   -- Hintergrund: Grundfläche (falls die Vorlage keine hat) und ein dunkler Innenbereich wie im Charakterfenster
   f.fill = f:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -256,8 +258,8 @@ local function BuildEditor()
 
   -- Inhalt: die Bewertungs-Logik der Zeile (Row.lua) über das ganze Fenster
   local row = ns:RowMixin(CreateFrame("Frame", nil, f), PW, {
-    noteHint = "Notiz (Enter speichert und schließt)",
-    onChange = function(r) if r:Save() then f.status:SetText("|cff66ff99gespeichert|r") end end,
+    noteHint = L["Note (Enter saves and closes)"],
+    onChange = function(r) if r:Save() then f.status:SetText(L["|cff66ff99saved|r"]) end end,
     onEnter = function() f:Hide() end,
   })
   row:SetAllPoints(f)
@@ -276,9 +278,11 @@ local function BuildEditor()
   f.facts:SetJustifyH("LEFT")
 
   -- Bewertung
-  Heading(f, "Bewertung", -96)
+  local rateHead = Heading(f, L["Rating"], -96)
   f.status = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.status:SetPoint("TOPRIGHT", f, "TOPRIGHT", -20, -98)
+  f.status:SetPoint("RIGHT", f, "RIGHT", -18, 0)
+  f.status:SetPoint("TOP", rateHead, "TOP", 0, -1)
+  rateHead.line:SetPoint("RIGHT", f.status, "LEFT", -8, 0)
   ns:RowWidgets(row, { star = 24, note = PW - 52, chip = 64 })
   row.stars:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -116)
   row.label:SetWidth(200)
@@ -288,17 +292,17 @@ local function BuildEditor()
   row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -216)
 
   -- Sprache fürs Flüstern
-  Heading(f, "Flüstern auf", -250)
+  Heading(f, L["Whisper in"], -250)
   f.langs = {}
   for i, l in ipairs(ns.LANGS) do
-    local b = ns:Chip(row, { id = l.id, short = l.text, text = "Der Botenrabe flüstert auf " .. l.name
-      .. ". Bleibt gespeichert, auch beim nächsten Treffen." }, function(id)
+    local b = ns:Chip(row, { id = l.id, short = l.text,
+      text = L["The raven whispers in %s. Stays saved for the next meeting too."]:format(l.name) }, function(id)
         local p = row:EnsurePlayer()
         if not p then return end
         ns:SetLang(p, id)
         row:RefreshLang()
         row:Refresh()
-        f.status:SetText("|cff66ff99Sprache gespeichert|r")
+        f.status:SetText(L["|cff66ff99language saved|r"])
       end, 72)
     b:SetPoint("TOPLEFT", f, "TOPLEFT", 20 + (i - 1) * 76, -270)
     f.langs[i] = b
@@ -307,23 +311,11 @@ local function BuildEditor()
     for i, l in ipairs(ns.LANGS) do f.langs[i]:SetOn(l.id == id) end
   end
 
-  -- Testgruß: jetzt sofort einen Beispieltext in der gewählten Sprache flüstern (mit Rückfrage)
-  f.test = ns:Button(row, "Testgruß", 90, function() ns:SendTestGreeting(row) end)
-  f.test:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -269)
-  f.test:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Testgruß senden")
-    GameTooltip:AddLine("Flüstert jetzt einen Beispieltext in der gewählten Sprache, passend zu den Sternen "
-      .. "(ohne Sterne wie bei 5). Du siehst ihn vorher und bestätigst. Zählt nicht als Brief des Botenraben.",
-      0.8, 0.8, 0.8, true)
-    GameTooltip:Show()
-  end)
-  f.test:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
   -- Verlauf
-  Heading(f, "Verlauf", LOG_TOP + 8)
+  local logHead = Heading(f, L["History"], LOG_TOP + 8)
   f.logCount = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.logCount:SetPoint("TOPLEFT", f, "TOPLEFT", 76, LOG_TOP + 7)
+  f.logCount:SetPoint("LEFT", logHead, "RIGHT", 6, 0)
+  logHead.line:SetPoint("LEFT", f.logCount, "RIGHT", 8, 0)
   f.log = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   f.log:SetPoint("TOPLEFT", f, "TOPLEFT", 20, LOG_TOP - 12)
   f.log:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 44)
@@ -334,13 +326,13 @@ local function BuildEditor()
   f.logEmpty:SetPoint("TOPLEFT", f.logChild, "TOPLEFT", 2, -2)
 
   -- Knöpfe
-  f.chronik = ns:Button(f, "Chronik", 100, function()
+  f.chronik = ns:Button(f, L["Chronicle"], 100, function()
     local p = row.player
     f:Hide()
     ns:OpenChronik(p)
   end)
   f.chronik:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
-  f.done = ns:Button(f, "Fertig", 100, function() f:Hide() end)
+  f.done = ns:Button(f, L["Done"], 100, function() f:Hide() end)
   f.done:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
 
   -- Kurzwege für Tests und andere Module
@@ -379,9 +371,9 @@ function ns:OpenEditor(info, p, entry)
   local sess = p and ns:SessionOf(p)
   local e = editor.row:Load(info, p, { session = sess, entry = entry })
   if entry then
-    editor.status:SetText("|cffffd100bearbeitet den Eintrag vom " .. ns.Date(entry.t) .. "|r")
+    editor.status:SetText(L["|cffffd100editing the entry from %s|r"]:format(ns.Date(entry.t)))
   else
-    editor.status:SetText(e and ("ergänzt den Eintrag vom " .. ns.Date(e.t)) or "neue Bewertung, Klick speichert sofort")
+    editor.status:SetText(e and L["adds to the entry from %s"]:format(ns.Date(e.t)) or L["new rating, a click saves at once"])
   end
   SetPortrait(editor, info and info.unit, (info and info.class) or (p and p.class))
   RefreshFacts(editor)
@@ -389,33 +381,3 @@ function ns:OpenEditor(info, p, entry)
   Place(editor)
   editor:Show()
 end
-
--- Testgruß aus dem Profilfenster: Text wie beim Botenraben, aber sofort und ohne p.greet zu setzen
-function ns:SendTestGreeting(row)
-  local p = row:EnsurePlayer()
-  local target = (p and p.name) or (row.info and ns.FullName(row.info.name, row.info.realm))
-  if not target then return end
-  local stars = row.stars.value or 0
-  if stars == 0 then stars = 5 end
-  local lang = ns.Lang(p)
-  local msg = ns:GreetingText({ name = target:match("^[^%-]+"), stars = stars, role = row.role, class = row.class,
-    tags = row.tags, dungeon = row.session and row.session.instance, ignore = false, lang = lang })
-  StaticPopup_Show("WEGGEFAEHRTEN_TEST_GREET", ns.ShortName(target), msg,
-    { target = target, msg = msg, lang = ns.LANG_BY_ID[lang].name })
-end
-
--- Nur eigener Schlüssel, Tabelle nie neu zuweisen (Taint)
-StaticPopupDialogs.WEGGEFAEHRTEN_TEST_GREET = {
-  text = "Testgruß an %s flüstern?\n\n|cffff80ff%s|r",
-  button1 = "Senden",
-  button2 = CANCEL or "Abbrechen",
-  OnAccept = function(_, d)
-    if not d then return end
-    if ns:Whisper(d.msg, d.target) then
-      ns:Print("Testgruß an " .. ns.ShortName(d.target) .. " gesendet (" .. d.lang .. ").")
-    else
-      ns:Print("Testgruß an " .. ns.ShortName(d.target) .. " ließ sich nicht senden.")
-    end
-  end,
-  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}

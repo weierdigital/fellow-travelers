@@ -4,6 +4,7 @@
 --   oben:  Name (Klick = Chronik) · Sterne · Stern-Text · Notiz
 --   unten: Vorgeschichte · Markierungen (gute nur passend zur Rolle) · was der Botenrabe tun wird
 local _, ns = ...
+local L = ns.L
 
 ns.ROW_H = 48
 local CHIP_W = 52
@@ -19,7 +20,7 @@ end
 
 -- Was war vor dieser Gruppe? Treffen und Bewertungen außerhalb der aktuellen Gruppe/des aktuellen Eintrags.
 function ns:HistoryText(p, s, current)
-  if not p then return "|cff888888neu|r" end
+  if not p then return L["|cff888888new|r"] end
   local meets, last = 0, nil
   for _, e in ipairs(p.entries) do
     if e ~= current and not (s and e.gs == s.id) then
@@ -27,16 +28,16 @@ function ns:HistoryText(p, s, current)
       if e.stars then last = e end
     end
   end
-  if meets == 0 and not last then return "|cff888888neu|r" end
+  if meets == 0 and not last then return L["|cff888888new|r"] end
   local parts = {}
-  if meets > 0 then parts[#parts + 1] = meets .. "x getroffen" end
-  if last then parts[#parts + 1] = "zuletzt " .. ns.Stars(last.stars, 9) end
+  if meets > 0 then parts[#parts + 1] = L["%dx met"]:format(meets) end
+  if last then parts[#parts + 1] = L["last "] .. ns.Stars(last.stars, 9) end
   return "|cff999999" .. table.concat(parts, " · ") .. "|r"
 end
 
 -- Ganz kurz für die kompakte Zeile: „neu“, „3x“, „3x“ + Sterne der letzten Bewertung
 function ns:HistoryShort(p, s, current)
-  if not p then return "|cff888888neu|r" end
+  if not p then return L["|cff888888new|r"] end
   local meets, last = 0, nil
   for _, e in ipairs(p.entries) do
     if e ~= current and not (s and e.gs == s.id) then
@@ -44,7 +45,7 @@ function ns:HistoryShort(p, s, current)
       if e.stars then last = e end
     end
   end
-  if meets == 0 and not last then return "|cff888888neu|r" end
+  if meets == 0 and not last then return L["|cff888888new|r"] end
   return "|cff999999" .. (meets > 0 and (meets .. "x ") or "") .. "|r" .. (last and ns.Stars(last.stars, 9) or "")
 end
 
@@ -53,9 +54,9 @@ function ns:RavenHint(stars, raid)
   if not stars or stars == 0 then return "" end
   local whisper = not raid and ns:Opt("greetWhisper") and (stars == 5 or stars == 1 or ns:Opt("greetMid"))
   local ignore = stars == 1 and ns:Opt("ignoreOneStar")
-  if whisper and ignore then return "|cffff9966flüstern + ignorieren|r" end
-  if ignore then return "|cffff9966ignorieren|r" end
-  if whisper then return stars >= 3 and "|cff66ff99Gruß flüstern|r" or "|cffffcc66höflich flüstern|r" end
+  if whisper and ignore then return L["|cffff9966whisper + ignore|r"] end
+  if ignore then return L["|cffff9966ignore|r"] end
+  if whisper then return stars >= 3 and L["|cff66ff99whisper greeting|r"] or L["|cffffcc66polite whisper|r"] end
   return ""
 end
 
@@ -76,7 +77,7 @@ end
 
 function RowMethods:Refresh()
   local n = self.stars.value or 0
-  self.label:SetText(n > 0 and ns.StarLabel(n) or "|cff666666noch offen|r")
+  self.label:SetText(n > 0 and ns.StarLabel(n) or L["|cff666666open|r"])
   self.hint.text:SetText(ns:RavenHint(n, self:IsRaid()))
 end
 
@@ -222,7 +223,7 @@ local function NameButton(row, width, font)
     GameTooltip:SetText(row.name:GetText() or "")
     if row.compact then GameTooltip:AddLine(row.history:GetText() or "", 1, 1, 1) end
     if row.player and ns.AddTooltipLines then ns:AddTooltipLines(GameTooltip, row.player) end
-    if row.player then GameTooltip:AddLine("Klick: Chronik öffnen", 0.6, 0.6, 0.6) end
+    if row.player then GameTooltip:AddLine(L["Click: open chronicle"], 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end)
   row.nameBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -249,8 +250,8 @@ local function LangButton(row)
   end)
   row.langBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Flüstern auf " .. ns.LANG_BY_ID[ns.Lang(row.player)].name)
-    GameTooltip:AddLine("Klick wechselt: Deutsch, Englisch, Französisch. Bleibt für alle Treffen.", 0.8, 0.8, 0.8, true)
+    GameTooltip:SetText(L["Whisper in %s"]:format(ns.LANG_BY_ID[ns.Lang(row.player)].name))
+    GameTooltip:AddLine(L["Click cycles: German, English, French. Kept for all meetings."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   row.langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -299,7 +300,7 @@ function ns:CompactRow(parent, width, opts)
   row.marks:SetScript("OnClick", function(self) row:OpenMarks(self) end)
   row.marks:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Markierungen")
+    GameTooltip:SetText(L["Tags"])
     local any = false
     for _, tag in ipairs(ns.TAGS) do
       if row.tags[tag.id] then
@@ -307,8 +308,8 @@ function ns:CompactRow(parent, width, opts)
         if tag.bad then GameTooltip:AddLine(tag.text, 1, 0.5, 0.5) else GameTooltip:AddLine(tag.text, 0.5, 1, 0.6) end
       end
     end
-    if not any then GameTooltip:AddLine("keine", 0.6, 0.6, 0.6) end
-    GameTooltip:AddLine("Klick: Markierungen wählen", 0.6, 0.6, 0.6)
+    if not any then GameTooltip:AddLine(L["none"], 0.6, 0.6, 0.6) end
+    GameTooltip:AddLine(L["Click: choose tags"], 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   row.marks:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -339,11 +340,12 @@ function RowMethods:UpdateMarks()
   end
   local text
   if good + bad == 0 then
-    text = "|cff777777Marken|r"
+    text = "|cff777777" .. L["Tags"] .. "|r"
   elseif good + bad == 1 then
     text = (first.bad and "|cffff7777" or "|cff77ff99") .. first.short .. "|r"
   else
-    text = ((good > 0) and ("|cff77ff99" .. good .. " gut|r ") or "") .. ((bad > 0) and ("|cffff7777" .. bad .. " schlecht|r") or "")
+    text = ((good > 0) and ("|cff77ff99" .. L["%d good"]:format(good) .. "|r ") or "")
+      .. ((bad > 0) and ("|cffff7777" .. L["%d bad"]:format(bad) .. "|r") or "")
   end
   self.marks.text:SetText(text)
 end
@@ -356,7 +358,7 @@ function RowMethods:OpenMarks(owner)
     return
   end
   MenuUtil.CreateContextMenu(owner, function(_, root)
-    root:CreateTitle("Markierungen")
+    root:CreateTitle(L["Tags"])
     for _, tag in ipairs(ns.TAGS) do
       if ns.TagFits(tag.id, row.role, row.tags) then
         root:CreateCheckbox((tag.bad and "|cffff8888" or "|cff88ff99") .. tag.text .. "|r",
@@ -388,7 +390,7 @@ function ns:RowWidgets(row, size)
   row.note:SetScript("OnTabPressed", function() if row.opts.onTab then row.opts.onTab(row) end end)
   row.noteHint = row.note:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   row.noteHint:SetPoint("LEFT", row.note, "LEFT", 2, 0)
-  row.noteHint:SetText(row.opts.noteHint or "Notiz")
+  row.noteHint:SetText(row.opts.noteHint or L["Note"])
   row.note:SetScript("OnEditFocusGained", function() row.noteHint:Hide() end)
   row.note:SetScript("OnEditFocusLost", function(self) if (self:GetText() or "") == "" then row.noteHint:Show() end end)
 
@@ -411,11 +413,11 @@ function ns:RowWidgets(row, size)
     if n == 0 or (row.hint.text:GetText() or "") == "" or not ns.GreetingText or row:IsRaid() then return end
     local full = (row.info and ns.FullName(row.info.name, row.info.realm)) or (row.player and row.player.name) or "?"
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Zum Beispiel:")
+    GameTooltip:SetText(L["For example:"])
     GameTooltip:AddLine(ns:GreetingText({ name = full:match("^[^%-]+"), stars = n, role = row.role, class = row.class,
       tags = row.tags, dungeon = row.session and row.session.instance, ignore = ns:Opt("ignoreOneStar"),
       lang = ns.Lang(row.player) }), 1, 0.5, 1, true)
-    GameTooltip:AddLine("Geht nach dem Speichern raus, im Dungeon erst nach dem Verlassen.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine(L["Sent after saving, in a dungeon only after you leave."], 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   row.hint:SetScript("OnLeave", function() GameTooltip:Hide() end)

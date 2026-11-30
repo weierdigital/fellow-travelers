@@ -1,4 +1,4 @@
-# Weggefährten
+# Fellow Travelers (Weggefährten)
 
 **Merk dir, mit wem du gerne spielst und mit wem lieber nicht.**
 Bewerte Mitspieler mit 1 bis 5 Sternen, setze Markierungen wie „Guter Tank“ oder „AFK“ und schreib dir eine Notiz.
@@ -44,15 +44,16 @@ Alles bleibt auf deinem Rechner. Es werden keine Daten an andere Spieler oder Se
 **Was schreibt der Botenrabe?** Kurze, lockere Sätze. Bei 1 Stern nichts über die Person und keine Sterne, nur ein
 höfliches „war nicht ganz unser Tag, mach's gut“. Mit `/wf gruss` siehst du Beispiele; ausschalten in den Einstellungen.
 
-**Unterstützte Clients:** gebaut und getestet für WoW: Forever (Interface 16001). Texte auf Deutsch.
+**Unterstützte Clients:** gebaut und getestet für WoW: Forever (Interface 16001). Oberfläche auf Englisch, Deutsch oder Französisch (Optionen > Sprache des Addons).
 
 ---
 
 ## English
 
-**Weggefährten** ("companions") lets you rate the players you meet with 1-5 stars, tags and a note, and shows your
+**Fellow Travelers** (German: Weggefährten) lets you rate the players you meet with 1-5 stars, tags and a note, and shows your
 rating in tooltips, chat, the group finder and when someone joins your group. After a dungeon one window lets you rate
-the whole group. Optional: a short friendly whisper for 5-star players. Data stays local. The interface is German.
+the whole group. Optional: a short whisper for 5-star players in their language (English, German, French) and your style (relaxed,
+roleplay, competitive). Data stays local. Interface in English, German or French.
 
 ---
 

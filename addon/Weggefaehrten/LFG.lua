@@ -4,6 +4,7 @@
 -- Ablauf) und ergänzen deine Bewertung für Anführer und Mitglieder, die du kennst. Fehlt das Addon, passiert nichts.
 -- entry: { isGroup, name, leader = { name, class }, members = { { name, class, role, isLeader }, ... } }
 local _, ns = ...
+local L = ns.L
 
 local MAX_LINES = 6
 
@@ -45,14 +46,14 @@ function ns:AddLFGLines(tooltip, entry)
   end
   if #lines == 0 then return false end
   tooltip:AddLine(" ")
-  tooltip:AddLine("|cff66ccffWeggefährten|r")
+  tooltip:AddLine("|cff66ccff" .. ns.TITLE .. "|r")
   for i, l in ipairs(lines) do
     if i > MAX_LINES then
-      tooltip:AddLine("|cff999999+" .. (#lines - MAX_LINES) .. " weitere|r")
+      tooltip:AddLine(L["|cff999999+%d more|r"]:format(#lines - MAX_LINES))
       break
     end
-    local right = l.s.stars and (ns.Stars(l.s.stars, 12) .. " " .. ns.StarLabel(l.s.stars)) or ("|cff999999" .. l.s.meetings .. "x getroffen|r")
-    tooltip:AddDoubleLine(ns.ColoredName(l.p) .. (l.leader and " |cffaaaaaa(Leiter)|r" or ""), right)
+    local right = l.s.stars and (ns.Stars(l.s.stars, 12) .. " " .. ns.StarLabel(l.s.stars)) or L["|cff999999%dx met|r"]:format(l.s.meetings)
+    tooltip:AddDoubleLine(ns.ColoredName(l.p) .. (l.leader and L[" |cffaaaaaa(leader)|r"] or ""), right)
     local tags = ns.TagText(l.s.tags)
     if tags then tooltip:AddLine("   " .. tags, 1, 1, 1, true) end
     if l.s.note then
@@ -69,7 +70,7 @@ local function Hook()
   ns.lfgHooked = true
   hooksecurefunc(lfg, "PopulateListingTooltip", function(tooltip, entry)
     local ok, err = pcall(ns.AddLFGLines, ns, tooltip, entry)
-    if not ok and ns.debug then ns:Print("LFG-Anbindung: " .. tostring(err)) end
+    if not ok and ns.debug then ns:Print("LFG hook: " .. tostring(err)) end
   end)
 end
 

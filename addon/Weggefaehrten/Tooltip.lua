@@ -1,5 +1,6 @@
 -- Weggefährten: eigene Bewertung im Tooltip von Spielern, Gruppenleitern und Bewerbern im Gruppenfinder.
 local _, ns = ...
+local L = ns.L
 
 local function Date(t) return date("%d.%m.%y", t) end
 ns.Date = Date
@@ -10,7 +11,7 @@ function ns:AddTooltipLines(tt, p, label)
   local s = ns:Summary(p)
   if s.ratings == 0 and s.meetings == 0 and not s.tags and not s.note and not p.lang then return false end
   tt:AddLine(" ")
-  local head = "|cff66ccffWeggefährten|r" .. (label and (" |cffaaaaaa" .. label .. "|r") or "")
+  local head = "|cff66ccff" .. ns.TITLE .. "|r" .. (label and (" |cffaaaaaa" .. label .. "|r") or "")
   if s.stars then
     tt:AddDoubleLine(head, ns.Stars(s.stars, 13) .. "  " .. ns.StarLabel(s.stars))
   else
@@ -23,12 +24,12 @@ function ns:AddTooltipLines(tt, p, label)
     tt:AddLine("\"" .. note .. "\"", 0.9, 0.9, 0.75, true)
   end
   local hist = {}
-  if s.ratings > 1 then hist[#hist + 1] = ("%d Bewertungen, Schnitt %.1f"):format(s.ratings, s.avg):gsub("%.", ",") end
-  if s.meetings > 0 then hist[#hist + 1] = ("%dx in der Gruppe"):format(s.meetings) end
+  if s.ratings > 1 then hist[#hist + 1] = ns:RatingsText(s) end
+  if s.meetings > 0 then hist[#hist + 1] = L["%dx in the group"]:format(s.meetings) end
   local last = p.entries[#p.entries]
-  if last then hist[#hist + 1] = "zuletzt " .. Date(last.t) .. (last.zone and (", " .. last.zone) or "") end
-  if p.old and #p.old > 0 then hist[#hist + 1] = "früher: " .. ns.ShortName(p.old[#p.old]) end
-  if p.lang then hist[#hist + 1] = "spricht " .. ns.LANG_BY_ID[ns.Lang(p)].name end
+  if last then hist[#hist + 1] = L["last %s"]:format(Date(last.t)) .. (last.zone and (", " .. last.zone) or "") end
+  if p.old and #p.old > 0 then hist[#hist + 1] = L["formerly: "] .. ns.ShortName(p.old[#p.old]) end
+  if p.lang then hist[#hist + 1] = L["speaks %s"]:format(ns.LANG_BY_ID[ns.Lang(p)].name) end
   if #hist > 0 then tt:AddLine(table.concat(hist, " · "), 0.6, 0.6, 0.6, true) end
   return true
 end

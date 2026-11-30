@@ -46,7 +46,7 @@ def test_blocked_actions_are_recorded(addon):
     blocked = addon.run("return ns.db.blocked")
     assert len(blocked) == 1 and blocked[1].func == "AcceptGroup()"
     addon.g.SlashCmdList.WEGGEFAEHRTEN("test")
-    assert any("geblockte Aktion" in m and "AcceptGroup" in m for m in addon.printed())
+    assert any("blocked action" in m and "AcceptGroup" in m for m in addon.printed())
 
 
 def test_full_name_normalizes_realm(addon):
@@ -412,19 +412,19 @@ def test_invites_show_rating(addon):
 def test_selftest_reports_hooks(addon):
     addon.g.SlashCmdList.WEGGEFAEHRTEN("test")
     text = "\n".join(addon.printed())
-    assert "OK|r    Rechtsklick-Menü" in text
-    assert "fehlt|r Gruppenfinder gefunden" in text  # noch nicht geöffnet
-    assert "OK|r    Sterne im Chat" in text
-    assert "0 Spieler" in text
+    assert "OK|r      Right-click menu" in text
+    assert "missing|r Group finder found" in text  # noch nicht geöffnet
+    assert "OK|r      Stars in chat" in text
+    assert "0 players" in text
 
 
 def test_selftest_with_classic_finder(addon):
     build_browse(addon)
     addon.g.SlashCmdList.WEGGEFAEHRTEN("test")
     text = "\n".join(addon.printed())
-    for ok in ("Gruppenfinder gefunden (Classic)", "Gruppenfinder: Tooltip angebunden",
-               "Gruppenfinder: Liste gefunden", "Gruppenfinder: Einträge erkannt"):
-        assert "OK|r    " + ok in text, ok
+    for ok in ("Group finder found (Classic)", "Group finder: tooltip hooked",
+               "Group finder: list found", "Group finder: entries recognized"):
+        assert "OK|r      " + ok in text, ok
 
 
 def test_chronik_search_and_slash(addon):
@@ -764,7 +764,7 @@ def test_profile_window_sets_language_and_keeps_it(addon):
     assert addon.run(EDITOR + "return ed.langs[3].on and not ed.langs[1].on")
     # zurück auf Deutsch speichert nil
     addon.run(EDITOR + "ed.langs[1]:Click() ed:Hide()")
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") is None
+    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "de"
 
 
 def test_profile_window_shows_log_of_earlier_meetings(addon):
@@ -822,7 +822,7 @@ def test_group_row_language_button_cycles(addon):
     assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "fr"
     assert row.langBtn.text.GetText(row.langBtn.text) == "FR"
     row.langBtn.Click(row.langBtn)
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") is None
+    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "de"
 
 
 def test_greeting_texts_all_languages_short_and_safe(addon):
@@ -869,23 +869,6 @@ def test_positive_texts_make_no_claims_about_the_run(addon):
     for text in texts.values():
         low = text.lower()
         assert not any(c in low for c in RUN_CLAIMS), text
-
-
-def test_profile_test_greeting_in_players_language(addon):
-    addon.run(RAVEN_ON)
-    addon.run(f"_units.target = {PARTY_B}")
-    open_from_menu(addon, "{ unit = 'target' }")
-    addon.run(EDITOR + "ed.langs[3]:Click() ed.test:Click()")
-    popup = addon.g._popups[1]
-    assert popup.name == "WEGGEFAEHRTEN_TEST_GREET" and whispers(addon) == []  # erst nach Bestätigung
-    addon.run("StaticPopupDialogs.WEGGEFAEHRTEN_TEST_GREET.OnAccept(nil, _popups[1].data)")
-    ws = whispers(addon)
-    assert len(ws) == 1 and ws[0]["target"] == "Lia-MirageRaceway" and "étoiles" in ws[0]["msg"]  # ohne Sterne wie 5
-    assert any("Testgruß an" in m and "Französisch" in m for m in addon.printed())
-    # zählt nicht als Brief: echte Bewertung bekommt trotzdem ihren Gruß
-    assert addon.run("return ns:Find('Lia-MirageRaceway').greet") is None
-    addon.run(EDITOR + "ed.stars.buttons[5]:Click() ed:Hide()")
-    assert len(whispers(addon)) == 2
 
 
 def self_menu(addon):
@@ -996,3 +979,185 @@ def test_lfg_how_it_should_be_tooltip(addon):
     # niemand bekannt: nichts dazu
     tt = addon.run("local tt = _NewTooltip() LFGEnhanced.PopulateListingTooltip(tt, { isGroup = false, name = 'Fremd' }) return tt")
     assert list(tt.lines.values()) == ["Player location"]
+
+
+def test_every_ui_text_has_german_and_french():
+    import re as _re
+    keys = set()
+    for name, src in lua_sources().items():
+        keys |= set(_re.findall(r'L\["((?:[^"\\]|\\.)*)"\]', src))
+    for code in ("deDE", "frFR"):
+        a = Addon()
+        table = a.run(f"return ns.LOCALES.{code}")
+        have = set(table.keys())
+        # Texte, die in allen Sprachen gleich sind, brauchen keinen Eintrag
+        same = {"Ninja", "AFK", "Leaver", "Tank", "Level %d"} if code == "deDE" else {"Ninja", "AFK", "Leaver", "Tank", "Options", "Note"}
+        missing = {k.replace('\\"', '"').replace("\\n", "\n") for k in keys} - have - same - {"..."}
+        assert not missing, (code, sorted(missing)[:10])
+
+
+def test_ui_language_follows_client_and_option():
+    b = Addon(saved="_locale = 'enUS'")
+    b.run(f"_setGroup({{ {PARTY_A} }})")
+    b.fire("GROUP_ROSTER_UPDATE")
+    menu = b.run("local m = _NewMenu() _menus.MENU_UNIT_SELF(nil, m, { unit = 'player' }) return m")
+    assert [i.text for i in menu["items"].values() if i.kind == "button"] == ["Rate group"]
+    assert b.run("return ns.TAG_BY_ID.tank.text") == "Good tank"
+    assert b.run("return ns.Lang(nil)") == "en"  # Botenrabe flüstert Fremden auf Englisch
+    assert b.run("return ns.TITLE") == "Fellow Travelers"
+    c = Addon(saved="_locale = 'frFR'")
+    assert c.run("return ns.TAG_BY_ID.tank.text") == "Bon tank" and c.run("return ns.StarLabel(5)").find("Très bien") > 0
+    # Option schlägt die Spielsprache (gilt nach /reload)
+    d = Addon(saved="_locale = 'frFR' WeggefaehrtenDB = { players = {}, options = { uiLang = 'deDE' } }")
+    assert d.run("return ns.TAG_BY_ID.tank.text") == "Guter Tank" and d.run("return ns.TITLE") == "Weggefährten"
+
+
+def test_whisper_styles_short_safe_and_different(addon):
+    addon.run(RAVEN_ON)
+    for style in ("rp", "pro"):
+        for lang in ("de", "en", "fr"):
+            for i in range(120):
+                stars = i % 5 + 1
+                msg = addon.run(f"""math.randomseed({i})
+                    local roles = {{ 'TANK', 'HEALER', 'DAMAGER', 'NONE' }}
+                    return ns:GreetingText({{ name = 'Lia', stars = {stars}, role = roles[{i} % 4 + 1], class = 'HUNTER',
+                      dungeon = 'Die Todesminen', ignore = {i} % 2 == 0, lang = '{lang}', style = '{style}' }})""")
+                assert len(msg.encode("utf-8")) <= 180 and "Lia" in msg and "%" not in msg, msg
+                assert not any(c in msg for c in "→≈★…—–;œ"), msg
+                if stars <= 3:
+                    assert "stern" not in msg.lower() and "star" not in msg.lower() and "étoile" not in msg.lower(), msg
+                if lang != "de":
+                    assert "Todesminen" not in msg
+            reunion = addon.run(f"return ns:ReunionText('Lia', '{lang}', '{style}')")
+            assert "Lia" in reunion
+    # positive Texte der Stile behaupten nichts über den Run
+    texts = addon.run("""local out = {}
+        for _, byLang in pairs(ns.GREET_STYLE_TEXTS) do for _, t in pairs(byLang) do
+          for stars = 3, 5 do
+            for _, list in pairs(t.CORE[stars]) do for _, x in ipairs(list) do out[#out+1] = x end end
+            for _, x in ipairs(rawget(t, 'CORE_DUNGEON') and t.CORE_DUNGEON[stars] or {}) do out[#out+1] = x end
+            for _, x in ipairs(t.CLOSER[stars]) do out[#out+1] = x end
+          end
+          for _, x in ipairs(t.REUNION) do out[#out+1] = x end
+        end end
+        return out""")
+    for text in texts.values():
+        assert not any(c in text.lower() for c in RUN_CLAIMS), text
+    # Option wählt den Stil: Rollenspiel klingt anders als entspannt
+    addon.run("ns:SetOpt('greetStyle', 'rp')")
+    msgs = {addon.run(f"math.randomseed({i}) return ns:GreetingText({{ name = 'Lia', stars = 5, role = 'TANK', lang = 'de' }})")
+            for i in range(20)}
+    assert all(any(w in m for w in ("Euch", "Euer", "Ihr", "Eure", "Gefährten", "Abenteuer", "Glück")) for m in msgs), msgs
+    addon.g.SlashCmdList.WEGGEFAEHRTEN("gruss en pro")
+    assert any("|cffff80ff" in m and ("GG" in m or "gg" in m or "Huge" in m) for m in addon.printed())
+
+
+def test_style_choice_in_options(addon):
+    addon.run("ns:OpenSettings()")
+    group = addon.run("local g for _, f in ipairs(_frames) do if rawget(f, 'choices') then g = f.choices[1] end end return g")
+    assert group.key == "greetStyle"
+    chips = list(group.chips.values())
+    assert [c.tagId for c in chips] == ["relaxed", "rp", "pro"] and chips[0].on is True
+    chips[2].Click(chips[2])
+    assert addon.run("return ns:Opt('greetStyle')") == "pro" and chips[2].on and not chips[0].on
+
+
+def raid_of(addon, n, leader=0, extra=""):
+    units = ", ".join(f"{{ name = 'Mit{i:02d}', guid = 'Player-1-R{i:02d}', class = 'WARRIOR', level = 80, role = 'DAMAGER' }}"
+                      for i in range(n))
+    addon.run(f"_setGroup({{ {units} }}, true) "
+              f"function UnitIsGroupLeader(u) return _units[u] ~= nil and _units[u].name == 'Mit{leader:02d}' end {extra}")
+    addon.fire("GROUP_ROSTER_UPDATE")
+
+
+def test_bad_player_joins_raid_asks_before_telling_leader(addon):
+    addon.run("_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
+              "ns:Rate(ns:Resolve({ name = 'Mit03', guid = 'Player-1-R03' }), { stars = 1, tags = { ninja = true } })")
+    raid_of(addon, 8, leader=0)
+    assert addon.run("return #_sounds") == 1  # nur für dich, kein Bildschirm-Text
+    popup = [p for p in addon.g._popups.values() if p.name == "WEGGEFAEHRTEN_TELL_LEADER"]
+    assert len(popup) == 1 and whispers(addon) == []  # erst fragen
+    data = popup[0].data
+    assert data.target == "Mit00-Everlook" and "Mit03" in data.msg and "1 von 5" in data.msg and "Ninja" in data.msg
+    addon.run("StaticPopupDialogs.WEGGEFAEHRTEN_TELL_LEADER.OnAccept(nil, _popups[1].data)")
+    assert whispers(addon) == [{"msg": data.msg, "kind": "WHISPER", "target": "Mit00-Everlook"}]
+    addon.fire("GROUP_ROSTER_UPDATE")  # je Spieler nur einmal fragen
+    assert len([p for p in addon.g._popups.values() if p.name == "WEGGEFAEHRTEN_TELL_LEADER"]) == 1
+
+
+def test_no_leader_popup_in_party_or_when_leading(addon):
+    addon.run(f"ns:Rate(ns:Resolve({{ name = 'Brakk', guid = 'Player-1-000000B1' }}), {{ stars = 1 }}) _now = _now + 99999 "
+              f"function UnitIsGroupLeader() return false end _setGroup({{ {PARTY_A} }})")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    assert any("Achtung" in m for m in addon.printed())  # 5er-Gruppe: Warnung nur für dich, sofort
+    assert not [p for p in addon.g._popups.values() if p.name == "WEGGEFAEHRTEN_TELL_LEADER"]
+
+
+def test_vote_kick_marks_player(addon):
+    raid_of(addon, 5)
+    addon.run("function GetLFGBootProposal() return true, false, false, 'Mit02', 5, 3, 10, 50, 'AFK seit Boss 1' end")
+    addon.fire("LFG_BOOT_PROPOSAL_UPDATE")
+    addon.fire("GROUP_ROSTER_UPDATE")  # noch da: nichts
+    assert addon.run("return ns:Find('Mit02-Everlook')") is None or addon.run("return ns:LastRating(ns:Find('Mit02-Everlook'))") is None
+    units = ", ".join(f"{{ name = 'Mit{i:02d}', guid = 'Player-1-R{i:02d}', class = 'WARRIOR', level = 80 }}" for i in (0, 1, 3, 4))
+    addon.run(f"_setGroup({{ {units} }}, true)")
+    addon.fire("GROUP_ROSTER_UPDATE")
+    e = addon.run("return ns:LastRating(ns:Find('Mit02-Everlook'))")
+    assert e.tags.kicked is True and e.note == "AFK seit Boss 1" and e.stars is None
+    assert any("rausgewählt" in m for m in addon.printed())
+
+
+def test_chronik_search_in_notes_and_sorting(addon):
+    addon.run("ns:Rate(ns:Resolve({ name = 'Anna' }), { stars = 2, note = 'zieht ohne Absprache' }) _now = _now + 10 "
+              "ns:Rate(ns:Resolve({ name = 'Bert', class = 'PRIEST' }), { stars = 5, tags = { heal = true } }) _now = _now + 10 "
+              "ns:Rate(ns:Resolve({ name = 'Cleo' }), { stars = 4 })")
+    names = lambda f, s: [x.p.name.split("-")[0] for x in addon.run(f"return ns:ChronikPlayers('{f}', 'rated', '{s}')").values()]
+    assert names("absprache", "recent") == ["Anna"]
+    assert names("guter heiler", "recent") == ["Bert"]
+    assert names("priest", "recent") == ["Bert"]
+    assert names("", "recent") == ["Cleo", "Bert", "Anna"]
+    assert names("", "stars") == ["Bert", "Cleo", "Anna"]
+    assert names("", "name") == ["Anna", "Bert", "Cleo"]
+
+
+def test_export_import_roundtrip():
+    a = Addon()
+    a.run("local p = ns:Resolve({ name = 'Lia-MirageRaceway', guid = 'Player-2-C2', class = 'PRIEST' }) "
+          "ns:Rate(p, { stars = 5, tags = { heal = true }, note = 'Top~Heilerin | 100%' }) ns:SetLang(p, 'fr') "
+          "ns:AddMeeting(p, { level = 30 }, 'Die Todesminen')")
+    text = a.run("return ns:ExportText()")
+    assert text.startswith("FT1\nP~") and "|" not in text
+    b = Addon()
+    b.run("_now = _now + 50 ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway', guid = 'Player-2-C2' }), { stars = 3 })")
+    players_new, entries_new = b.lua.eval("function(ns, t) return ns:ImportText(t) end")(b.ns, text)
+    assert players_new == 0 and entries_new == 2
+    p = b.run("return ns:Find('Lia-MirageRaceway')")
+    assert p.lang == "fr" and p["class"] == "PRIEST"
+    notes = [e.note for e in p.entries.values() if e.note]
+    assert notes == ["Top~Heilerin | 100%"]
+    again = b.lua.eval("function(ns, t) return ns:ImportText(t) end")(b.ns, text)
+    assert again[1] == 0  # nichts doppelt
+    bad = b.lua.eval("function(ns) return ns:ImportText('return os.exit()') end")(b.ns)
+    assert bad[0] is None
+
+
+def test_demo_data_is_never_saved_and_never_whispers(addon):
+    addon.run(RAVEN_ON + "ns:Rate(ns:Resolve({ name = 'Echt' }), { stars = 4 }) _runTimers() _whispers = {}")
+    addon.g.SlashCmdList.WEGGEFAEHRTEN("demo")
+    assert players(addon) == 6 and addon.run("return ns:Find('Echt-Everlook')") is None
+    assert len(group_rows(addon)) == 5
+    addon.run("local r for _, f in ipairs(_frames) do if rawget(f, 'groupRow') and f.info then r = f end end "
+              "r.stars.buttons[5]:Click() ns:SaveGroupRating() _runTimers()")
+    assert whispers(addon) == []
+    addon.fire("PLAYER_LOGOUT")  # Ausloggen mitten im Demo: echte Daten zurück vor dem Speichern
+    assert players(addon) == 1 and addon.run("return ns:Find('Echt-Everlook') ~= nil") and addon.run("return ns.demo") is None
+
+
+def test_rate_by_command_and_welcome():
+    a = Addon()
+    assert any("Willkommen" in m for m in a.printed())
+    a.g.SlashCmdList.WEGGEFAEHRTEN("rate Lia-MirageRaceway 4 nette Heilerin")
+    e = a.run("return ns:LastRating(ns:Find('Lia-MirageRaceway'))")
+    assert e.stars == 4 and e.note == "nette Heilerin"
+    a.g.SlashCmdList.WEGGEFAEHRTEN("rate Lia 9")
+    assert any("So geht's" in m for m in a.printed())

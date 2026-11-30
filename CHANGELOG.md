@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0
+
+- **Neuer Name:** „Fellow Travelers“, im deutschen Spiel weiter „Weggefährten“. Ordner und gespeicherte Daten
+  bleiben `Weggefaehrten`.
+- **Englisch als Grundsprache**, dazu Deutsch und Französisch. Optionen > Sprache des Addons: Automatisch (wie das
+  Spiel), English, Deutsch, Français. Gilt nach /reload.
+- **Botenrabe-Stile:** Entspannt, Rollenspiel oder Ehrgeizig, je auf Deutsch, Englisch und Französisch.
+  `/wf gruss en rp` zeigt Beispiele.
+- Spieler ohne eigene Sprache bekommen Flüstern in der Sprache der Oberfläche.
+- Slash-Befehle auch auf Englisch: `/wf group`, `/wf options`, `/wf greet`.
+- **Ton** beim Beitritt bewerteter Spieler (gut/schlecht, nur für dich). Der große Text in der Bildschirmmitte ist weg.
+- **Raid:** kommt jemand mit 1-2 Sternen dazu, fragt ein Fenster, ob der Raidleiter einen Hinweis bekommt (Text
+  wird vorher gezeigt, je Spieler einmal). In der 5er-Gruppe weiter nur die Warnung im Chat für dich.
+- **Rausgewählt:** wer per Abstimmung aus der Gruppe fliegt, bekommt die Markierung „Rausgewählt“, Grund als Notiz.
+- **Chronik:** Suche auch in Notiz, Markierungen, Klasse und Dungeon; Sortierung nach Zuletzt, Sternen, Name, Treffen.
+- **Export/Import** als Text (Optionen oder `/wf export`, `/wf import`): sichern, umziehen, nichts wird gelöscht.
+- **Beispieldaten** (`/wf demo`) für Screenshots: nur im Speicher, nie gespeichert, kein Flüstern.
+- `/wf rate <Name> <1-5> [Notiz]` bewertet per Befehl. Beim ersten Start eine kurze Begrüßung im Chat.
+
 ## 0.5.0
 
 - **Ein Hauptfenster** mit Reitern unten: Gruppe · Chronik · Optionen. Ersetzt Gruppenfenster, Chronikfenster und
@@ -7,7 +26,8 @@
 - **Gruppe-Reiter:** eine Zeile je Spieler, in der 5er-Gruppe wie im Raid: Rolle, Name, Vorgeschichte, Sprache,
   Sterne, Notiz, Marken. Sortiert nach Tank, Heiler, Schaden; viele Spieler scrollen.
 - **Marken-Knopf:** zeigt gesetzte Markierungen, Klick öffnet die Auswahl (gute nur passend zur Rolle).
-- **Profil schmaler**, Markierungen umbrechen, Knopf „Testgruß“.
+- **Profil schmaler**, Markierungen umbrechen. Knopf „Testgruß“ wieder entfernt. Überschriften-Linien laufen nicht
+  mehr durch Hinweistexte.
 - **Ab Werk still:** Botenrabe, Ignorieren bei 1 Stern und Wiedersehens-Flüstern sind aus (in den Optionen an).
 - **LFG - How It Should Be:** deine Bewertung von Anführer und Mitgliedern im Tooltip seiner Gruppenliste.
 - Minikartenknopf: Linksklick öffnet (in der Gruppe den Gruppe-Reiter), Rechtsklick die Optionen.

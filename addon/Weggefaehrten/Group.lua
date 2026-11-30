@@ -1,6 +1,7 @@
 -- Weggefährten: Gruppe beobachten. Treffen in die Chronik schreiben, beim Beitritt schlecht bewerteter Spieler
 -- warnen und nach dem Dungeon alle Mitspieler (auch die, die schon gegangen sind) zum Bewerten anbieten.
 local _, ns = ...
+local L = ns.L
 
 
 local function GroupUnits()
@@ -23,16 +24,120 @@ function ns:Warn(p, info)
   local s = ns:Summary(p)
   if not (s.stars and s.stars <= (ns:Opt("warnBelow") or 2)) then return end
   local tags = ns.TagText(s.tags)
-  local msg = ("|cffff4040Achtung:|r %s ist in deiner Gruppe: %s %s%s"):format(
+  local msg = L["|cffff4040Warning:|r %s is in your group: %s %s%s"]:format(
     ns.ColoredName(p), ns.Stars(s.stars, 12), ns.StarLabel(s.stars), tags and (" (" .. tags .. ")") or "")
   ns:Print(msg)
   if s.note then ns:Print("|cffccccaa\"" .. s.note .. "\"|r") end
-  if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
-    RaidNotice_AddMessage(RaidWarningFrame, "Weggefährten: " .. ns.ShortName(p.name) .. " ist " .. ns.STAR_TEXT[s.stars],
-      ChatTypeInfo.RAID_WARNING)
-  end
-  if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then PlaySound(SOUNDKIT.RAID_WARNING) end
+  ns:JoinSound(false)
+  ns:OfferTellLeader(p, s)
 end
+
+-- Ton beim Beitritt (nur für dich): gut = Glocke, schlecht = Warnton; höchstens alle 3 s (Raid-Aufbau)
+local lastSound = 0
+function ns:JoinSound(good)
+  if not ns:Opt("joinSound") or not PlaySound or not SOUNDKIT then return end
+  if GetTime and GetTime() - lastSound < 3 then return end
+  lastSound = GetTime and GetTime() or 0
+  local id = good and (SOUNDKIT.IG_PLAYER_INVITE or SOUNDKIT.READY_CHECK) or SOUNDKIT.RAID_WARNING
+  if id then PlaySound(id) end
+end
+
+-- Raid: Hinweis an den Raidleiter, nur nach Rückfrage (Fenster mit dem Text), je Spieler einmal pro Raid.
+-- Text in der Sprache des Raidleiters, wenn du sie kennst, sonst in deiner.
+local LEADER_TEXT = {
+  de = "Hinweis von mir: %s hat bei mir %d von 5 Sternen%s, zuletzt %s.",
+  en = "Heads-up: %s has %d of 5 stars in my list%s, last time %s.",
+  fr = "Pour info : %s a %d étoiles sur 5 dans ma liste%s, la dernière fois %s.",
+}
+
+local function RaidLeader()
+  for i = 1, (GetNumGroupMembers() or 0) do
+    local unit = "raid" .. i
+    if UnitExists(unit) and UnitIsGroupLeader and UnitIsGroupLeader(unit) then
+      local name, realm = UnitName(unit)
+      return ns.FullName(ns.Clean(name), ns.Clean(realm))
+    end
+  end
+end
+
+function ns:LeaderText(p, s, lang)
+  local tags = {}
+  for _, tag in ipairs(ns.TAGS) do if s.tags and s.tags[tag.id] and tag.bad then tags[#tags + 1] = tag.text end end
+  local last = ns:LastRating(p)
+  local when = last and (date("%d.%m.", last.t) .. (last.zone and (" " .. last.zone) or "")) or "?"
+  return (LEADER_TEXT[lang] or LEADER_TEXT.en):format(ns.ShortName(p.name), s.stars,
+    #tags > 0 and (" (" .. table.concat(tags, ", ") .. ")") or "", when)
+end
+
+function ns:OfferTellLeader(p, s)
+  if not (ns:Opt("tellLeader") and IsInRaid() and s and s.stars) then return end
+  if UnitIsGroupLeader and UnitIsGroupLeader("player") then return end
+  local leader = RaidLeader()
+  if not leader then return end
+  local sess = ns.session
+  if sess then
+    sess.told = sess.told or {}
+    if sess.told[p.id] then return end
+    sess.told[p.id] = true
+  end
+  local lp = ns:Find(leader)
+  local msg = ns:LeaderText(p, s, lp and lp.lang or ns:DefaultWhisperLang())
+  StaticPopup_Show("WEGGEFAEHRTEN_TELL_LEADER",
+    L["Tell the raid leader %s?"]:format(ns.ShortName(leader)) .. "\n\n|cffffd100" .. msg .. "|r", nil,
+    { target = leader, msg = msg })
+end
+
+StaticPopupDialogs.WEGGEFAEHRTEN_TELL_LEADER = {
+  text = "%s",
+  button1 = L["Send"],
+  button2 = NO or "No",
+  OnAccept = function(_, d) if d and ns.Whisper then ns:Whisper(d.msg, d.target) end end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+-- Vote-Kick: Ziel und Grund merken; verschwindet das Ziel danach aus der Gruppe, bekommt es „Vote-kicked“
+-- (Grund als Notiz, wenn noch keine da ist). Du selbst wirst nie markiert.
+function ns:NoteKickVote()
+  if not GetLFGBootProposal then return end
+  local ok, _, _, _, target, _, _, _, _, reason = pcall(GetLFGBootProposal)
+  target = ok and ns.Clean(target)
+  if type(target) ~= "string" or target == "" then return end
+  ns.pendingKick = { name = target, reason = ns.Clean(reason), t = time() }
+end
+
+function ns:CheckKick()
+  local k = ns.pendingKick
+  if not k then return end
+  if time() - k.t > 120 then ns.pendingKick = nil return end
+  local full = ns.FullName(k.name)
+  if not full or full == ns.FullName(ns.Clean(UnitName("player"))) then ns.pendingKick = nil return end
+  for _, unit in ipairs(GroupUnits()) do
+    local info = UnitExists(unit) and ns:UnitInfo(unit)
+    if info and ns.FullName(info.name, info.realm) == full then return end -- noch da
+  end
+  ns.pendingKick = nil
+  if ns:Opt("markKicks") then ns:MarkKicked(full, k.reason) end
+end
+
+function ns:MarkKicked(full, reason)
+  local s = ns.session or ns.lastSession
+  local info
+  for _, m in pairs(s and s.members or {}) do
+    if ns.FullName(m.name, m.realm) == full then info = m end
+  end
+  local p = ns:Resolve(info or { name = full })
+  if not p then return end
+  local e = ns:CurrentRating(p, s)
+  local tags = {}
+  for id in pairs(e and e.tags or {}) do tags[id] = true end
+  tags.kicked = true
+  local data = { tags = tags, role = info and info.role }
+  if reason and reason ~= "" and not (e and e.note) then data.note = reason end
+  ns:Rate(p, data)
+  ns:Print(L["%s was vote-kicked and is now marked."]:format(ns.ColoredName(p)))
+end
+
+ns:On("LFG_BOOT_PROPOSAL_UPDATE", function() ns:NoteKickVote() end)
 
 function ns:ScanGroup()
   if not ns.db then return end
@@ -161,7 +266,7 @@ local function PromptAfterDungeon()
 end
 ns.PromptAfterDungeon = PromptAfterDungeon
 
-ns:On("GROUP_ROSTER_UPDATE", function() ns:ScanGroup() end)
+ns:On("GROUP_ROSTER_UPDATE", function() ns:ScanGroup() ns:CheckKick() end)
 ns:On("PLAYER_ENTERING_WORLD", function()
   ns:ScanGroup()
   local inDungeon = DungeonName() ~= nil
@@ -207,14 +312,14 @@ local function BuildGroupTab(p)
   win = p
   local C = ns.COLS
   local rowW = p.width - 34
-  Header(p, "Spieler", C.name)
-  Header(p, "vorher", C.hist)
-  Header(p, "Spr.", C.lang)
-  Header(p, "Sterne", C.stars)
-  Header(p, "Notiz", C.note + 6)
+  Header(p, L["Player"], C.name)
+  Header(p, L["before"], C.hist)
+  Header(p, L["Lang"], C.lang)
+  Header(p, L["Stars"], C.stars)
+  Header(p, L["Note"], C.note + 6)
   local marksHead = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   marksHead:SetPoint("TOPRIGHT", p, "TOPRIGHT", -54, -6)
-  marksHead:SetText("Marken")
+  marksHead:SetText(L["Tags"])
 
   p.scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
   p.scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -22)
@@ -225,7 +330,7 @@ local function BuildGroupTab(p)
   p.rows = {}
   for i = 1, MAX_ROWS do
     local row = ns:CompactRow(p.list, rowW, {
-      noteHint = "Notiz (Tab: nächste)",
+      noteHint = L["Note (Tab: next)"],
       onTab = function(r) ns:FocusNextNote(r) end,
     })
     row.groupRow = true
@@ -236,17 +341,17 @@ local function BuildGroupTab(p)
   end
   p.empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   p.empty:SetPoint("CENTER", p, "CENTER", 0, 20)
-  p.empty:SetText("Keine Gruppe.\nNach dem nächsten Dungeon stehen deine Mitspieler hier.")
+  p.empty:SetText(L["No group.\nAfter your next dungeon your group mates show up here."])
 
   local function Refresh() for _, r in ipairs(p.rows) do if r.info then r:Refresh() end end end
-  p.greet = ns:Check(p, "Botenrabe: kurz anflüstern (5 und 1 Stern)", function(on) ns:SetOpt("greetWhisper", on) Refresh() end)
+  p.greet = ns:Check(p, L["Raven: short whisper (5 and 1 star)"], function(on) ns:SetOpt("greetWhisper", on) Refresh() end)
   p.greet:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 4, 8)
   p.raidNote = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   p.raidNote:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 8, 14)
-  p.raidNote:SetText("Raid: der Botenrabe flüstert hier nie von selbst.")
-  p.auto = ns:Check(p, "Nach jedem Dungeon fragen", function(on) ns:SetOpt("afterDungeon", on) end)
+  p.raidNote:SetText(L["Raid: the raven never whispers on its own here."])
+  p.auto = ns:Check(p, L["Ask after every dungeon"], function(on) ns:SetOpt("afterDungeon", on) end)
   p.auto:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 300, 8)
-  p.save = ns:Button(p, "Speichern", 110, function() ns:SaveGroupRating() end)
+  p.save = ns:Button(p, L["Save"], 110, function() ns:SaveGroupRating() end)
   p.save:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 8)
 end
 
@@ -284,18 +389,18 @@ local function FillGroupTab(p)
   if s and shown > 0 then
     local rated = RatedCount(s)
     ns:SetSubtitle((s.instance and (s.instance .. " · ") or "") .. (raid and "Raid · " or "")
-      .. shown .. " Spieler · " .. rated .. " bewertet")
+      .. L["%d players · %d rated"]:format(shown, rated))
   end
 end
 
-ns:AddTab("gruppe", "Gruppe", BuildGroupTab, FillGroupTab)
+ns:AddTab("gruppe", "Group", BuildGroupTab, FillGroupTab)
 
 -- manual = true: per /wf gruppe, Rechtsklick auf dich oder Knopf (auch ohne Dungeon)
 function ns:OpenGroupRating(manual)
   if manual then ns:ScanGroup() end
   local s = ns.session or ns.lastSession
   if not s or #s.order == 0 then
-    ns:Print("Keine Gruppe zum Bewerten gefunden.")
+    ns:Print(L["No group to rate found."])
     return
   end
   ns:ShowTab("gruppe")
@@ -318,7 +423,7 @@ end
 
 function ns:SaveGroupRating()
   local n = ns:SaveGroupRows()
-  if n > 0 then ns:Print(("%d Bewertung%s gespeichert."):format(n, n == 1 and "" or "en")) end
+  if n > 0 then ns:Print(n == 1 and L["1 rating saved."] or L["%d ratings saved."]:format(n)) end
   ns:CloseMain()
   ns:FlushGreetings() -- Botenrabe: draußen sofort, in der Instanz nach dem Verlassen
 end

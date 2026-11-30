@@ -1,6 +1,7 @@
 -- Weggefährten: Rechtsklick-Menü auf Spielern (Porträt, Gruppe, Raid, Chatname): Sterne mit einem Klick.
 -- Auf dich selbst: ganze Gruppe bzw. Raid bewerten.
 local _, ns = ...
+local L = ns.L
 
 local MENUS = {
   "MENU_UNIT_PLAYER", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER",
@@ -29,9 +30,9 @@ end
 local function BuildSelfMenu(root)
   local label
   if IsInGroup() then
-    label = IsInRaid() and ("Raid bewerten (" .. (GetNumGroupMembers() or 0) .. ")") or "Gruppe bewerten"
+    label = IsInRaid() and L["Rate raid (%d)"]:format(GetNumGroupMembers() or 0) or L["Rate group"]
   elseif ns.session or ns.lastSession then
-    label = "Letzte Gruppe bewerten"
+    label = L["Rate last group"]
   else
     return
   end
@@ -52,7 +53,7 @@ function ns:BuildMenu(root, context)
   local p = ns:Find(ns.FullName(info.name, info.realm), info.guid)
   local s = p and ns:Summary(p)
   root:CreateDivider()
-  root:CreateButton("Bewerten" .. ((s and s.stars) and ("  " .. ns.Stars(s.stars, 10)) or ""),
+  root:CreateButton(L["Rate"] .. ((s and s.stars) and ("  " .. ns.Stars(s.stars, 10)) or ""),
     function() ns:OpenEditor(info) end)
 end
 

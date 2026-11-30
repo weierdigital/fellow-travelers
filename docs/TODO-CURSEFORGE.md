@@ -20,7 +20,7 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 
 - [ ] **Spielversion klären:** Gibt es auf CurseForge eine Version für WoW: Forever (Interface 16001)? Ohne sie kein
       Upload. Sonst nur GitHub-Release oder Wago.
-- [ ] **Englisch als Grundsprache:** alle Texte in eine Tabelle `L` (Locales/enUS.lua, deDE.lua, frFR.lua), Sprache
+- [x] **Englisch als Grundsprache:** alle Texte in eine Tabelle `L` (Locales/enUS.lua, deDE.lua, frFR.lua), Sprache
       nach `GetLocale()`. Grußtexte gibt es schon in 3 Sprachen.
 - [x] **Standards entschärfen:** Botenrabe aus (Opt-in), automatisches Ignorieren aus, 1-Stern-Flüstern ganz raus oder nur
       manuell. Grund: negative Flüsternachrichten an Fremde bringen Meldungen und schlechte Bewertungen.
@@ -45,11 +45,34 @@ Vergleich mit Details!, DBM/BigWigs, Plater, Raider.IO, Auctionator, Elitist Gro
 
 ## Feinschliff
 
-- [ ] Erster Start: eine Chatzeile mit `/wf` und Minikartenknopf
+- [x] Erster Start: eine Chatzeile mit `/wf` und Minikartenknopf
 - [ ] `/wf` ohne Argument öffnet Hauptfenster, `/wf help` listet Befehle; `test`/`gruss` hinter `/wf debug`
 - [ ] Minikartenknopf optional ausblendbar (Addon-Kompartiment gibt es schon)
 - [ ] Datenbank begrenzen: alte Treffen ohne Bewertung nach X Tagen löschen (Prune prüfen)
 - [ ] Einmal mit BugSack/BugGrabber durch Dungeon und Raid spielen
+
+## Wettbewerb (Stand 30.11.2026)
+
+- **Kehet's Fellowship** (direkter Mitbewerber, v2.9.0, 57 Downloads, Forever/MoP Classic/Classic Era, nur Englisch):
+  Wertung -2 bis +2, Notiz, Tags; Fenster beim Verlassen der Gruppe; Chatmeldung + **Ton** bei bekannten Spielern
+  (Ton: alle/Gilde/Freunde); Tooltip; **Liste sortierbar nach jeder Spalte, Suche in Name/Klasse/Tags/Notiz**;
+  **automatischer Tag „Vote-kicked“** samt Grund; `/fellow add <Name> <Wertung>`; Ausgabe auch in Raidwarnung,
+  DBM/BigWigs/MSBT/Parrot; Minikartenknopf.
+- **Fellowship Ledger** (anderes Thema: Fortschritt leveln/Dungeons, mit Freunden geteilt, 652 Downloads,
+  Forever/Retail): nur als Vorbild für **Export als Text**, **Demo-Daten für Screenshots** (`/fl fake`),
+  19 Screenshots, klare Datenschutz-Sätze auf der Seite.
+- **Unser Vorsprung:** Chronik je Treffen (Datum, Dungeon, Level, Rolle, alte Namen), Sterne im Gruppenfinder
+  und in „LFG - How It Should Be“, Einladungen mit Wertung, Sterne im Chat, Gruppen-Check, Raid-Ansicht,
+  Botenrabe in 3 Sprachen und 3 Stilen, Oberfläche EN/DE/FR.
+
+### Übernehmen (schlank)
+
+- [x] Ton beim Beitritt bekannter Spieler (gut/schlecht), Option
+- [x] Chronik: Suche auch in Notiz, Markierungen, Klasse; Sortierung (zuletzt, Sterne, Name, Treffen)
+- [x] Automatische Markierung „rausgewählt“ bei Vote-Kick (im Spiel prüfen, ob Forever `LFG_BOOT_PROPOSAL_UPDATE` liefert)
+- [x] Export und Import als Text (Sicherung, Umzug auf anderen Rechner)
+- [x] `/wf demo`: Beispieldaten nur zur Ansicht (für Screenshots), nichts wird gespeichert
+- [ ] Classic Era / MoP Classic: prüfen, ob Menü-API und Gruppenfinder dort gehen (mehrere Interface-Nummern)
 
 ## Bewusst nicht
 
