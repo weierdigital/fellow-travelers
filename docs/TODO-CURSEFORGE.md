@@ -87,11 +87,6 @@ GroupNotes, Dossier Forever (alle mit Forever-Version außer MFR).
 - ~~Tastenkürzel~~ (verworfen): und `/wf rate target 5`
 - Twinks erkennen: geht nicht automatisch (WoW zeigt fremde Accounts nicht), daher nicht
 
-## Nächster Patch
-
-- [ ] `Shots.lua` (Screenshot-Rundgang `/wf shots`) wieder entfernen: Datei, Zeile in der TOC, Befehl in Core.lua,
-      Test `test_screenshot_tour`
-
 ## Bewusst nicht
 
 - Kein Datenaustausch zwischen Spielern, keine Online-Datenbank

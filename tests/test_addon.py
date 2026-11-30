@@ -1281,27 +1281,6 @@ def test_short_name_without_realm():
     assert a.run("return ns.ShortName('Lia-MirageRaceway')") == "Lia-MirageRaceway"
 
 
-def test_screenshot_tour(addon):
-    addon.run("ns:Rate(ns:Resolve({ name = 'Echt' }), { stars = 4 })")
-    addon.g.SlashCmdList.WEGGEFAEHRTEN("shots")
-    assert addon.run("return ns.demo ~= nil")
-    bar = "local b for _, f in ipairs(_frames) do if rawget(f, 'back') and rawget(f, 'next') then b = f end end "
-    texts = []
-    for _ in range(6):
-        texts.append(addon.run(bar + "return b.text:GetText()"))
-        addon.run(bar + "b.next:Click()")
-    assert texts[0].startswith("Screenshot 1/6") and texts[5].startswith("Screenshot 6/6")
-    addon.run(bar + "b.back:Click() b.back:Click() b.back:Click() b.back:Click() b.back:Click()")  # zurück zu 1
-    stars = {r.info.name: r.stars.value for r in group_rows(addon)}
-    assert stars["Brakka"] == 5 and stars["Grimzag"] == 1
-    addon.run(bar + "b.next:Click()")  # weiter: Beispielsterne werden nicht gespeichert
-    assert addon.run("return #ns:Find((ns.FullName('Brakka'))).entries") == 5
-    assert addon.run("return GameTooltip.shown") is not None
-    addon.run(bar + "b.close:Click()")
-    assert addon.run("return ns.demo") is None and players(addon) == 1
-    assert whispers(addon) == []
-
-
 def test_find_by_full_name_ignores_extra_returns(addon):
     # ns.FullName liefert drei Werte; ein Spieler mit GUID muss trotzdem über den Namen gefunden werden
     addon.run("ns:Resolve({ name = 'Lia', realm = 'MirageRaceway', guid = 'Player-2-C2' })")
@@ -1310,8 +1289,7 @@ def test_find_by_full_name_ignores_extra_returns(addon):
 
 
 def test_demo_group_with_empty_realm():
-    # Forever liefert für den eigenen Realm einen leeren Namen: Beispielgruppe und Rundgang müssen trotzdem gehen
+    # Forever liefert für den eigenen Realm einen leeren Namen: die Beispielgruppe muss trotzdem Namen tragen
     a = Addon(saved="function GetNormalizedRealmName() return nil end function GetRealmName() return '' end")
-    a.g.SlashCmdList.WEGGEFAEHRTEN("shots")
-    rows = {r.info.name: r for r in group_rows(a)}
-    assert rows["Brakka"].stars.value == 5 and "früh weg" in rows["Torvik"].history.GetText(rows["Torvik"].history)
+    a.g.SlashCmdList.WEGGEFAEHRTEN("demo")
+    assert {r.info.name for r in group_rows(a)} == {"Brakka", "Liandra", "Vexmora", "Torvik", "Grimzag"}

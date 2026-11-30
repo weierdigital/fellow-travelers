@@ -36,4 +36,3 @@ Wiedersehen.lua
 Social.lua
 Chronik.lua
 Settings.lua
-Shots.lua

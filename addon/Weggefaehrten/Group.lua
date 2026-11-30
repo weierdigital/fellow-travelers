@@ -400,7 +400,6 @@ end
 
 local function BuildGroupTab(p)
   win = p
-  ns.groupPanel = p
   local C = ns.COLS
   local rowW = p.width - 34
   p.pick = ns:Dropdown(p, 300, {
