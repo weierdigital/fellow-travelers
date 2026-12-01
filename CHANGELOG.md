@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0
+
+Fellow Travelers now does exactly one thing: remember who you enjoy playing with. It never sends anything.
+
+- **Removed the raven:** no more whispers after a rating, no reunion whispers, no whisper styles, no automatic
+  ignore list. With it goes the whisper language per player (group column and profile section).
+- **Removed the raid-leader heads-up** popup.
+- **One notice option instead of four:** *Tell me who I know when a group forms or someone joins* covers the group
+  check, the warning at 1-2 stars, the reunion line and the sound. Still only for you, on by default.
+- Meetings are always written into the chronicle, and unrated players without contact for 90 days are always
+  removed (rated players stay forever). Both options are gone.
+- Options now fit on one page: 6 checkboxes, language and data.
+- `/wf greet` is gone. Existing data (including stored languages) is kept and still exported.
+
 ## 0.9.3
 
 - **Simpler windows:** the whisper language (group rows and profile) only shows when the raven is turned on.

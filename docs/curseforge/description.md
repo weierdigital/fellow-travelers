@@ -31,8 +31,6 @@ Hover over a player later to see your rating. `/wf` opens the main window with y
 - **Group check and reunion:** one chat line tells you who you know when a group forms; a sound only you hear
   when a favorite or someone you avoid joins.
 - **Works with *LFG - How It Should Be*:** stars and color marks in its group list and whisper list.
-- **Optional raven** (off by default): a short, friendly whisper after a 5-star rating, in English, German or
-  French, in a relaxed, roleplay or competitive style. Never in raids.
 - **Search, filter and sort** the chronicle; **export / import** your data as text.
 - English, German and French interface.
 
@@ -48,8 +46,7 @@ Hover over a player later to see your rating. `/wf` opens the main window with y
 
 ## Privacy
 
-No data leaves your computer. No sync, no online database, no hidden messages to other players. Whispers only go
-out if you turn the raven on yourself.
+No data leaves your computer. No sync, no online database, no messages to other players, ever.
 
 ## Feedback
 

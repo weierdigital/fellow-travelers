@@ -249,5 +249,5 @@ function ns:ToggleDemo()
   if ns.ShowTab then ns:ShowTab("gruppe") end
 end
 
--- Vor allen anderen PLAYER_LOGOUT-Handlern (Datei steht vor Group.lua/Gruss.lua in der TOC): echte Daten zurück
+-- Vor allen anderen PLAYER_LOGOUT-Handlern (Datei steht vor Group.lua in der TOC): echte Daten zurück
 ns:On("PLAYER_LOGOUT", Restore)

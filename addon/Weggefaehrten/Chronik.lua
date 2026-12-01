@@ -191,7 +191,6 @@ local function RefreshDetail()
     for i, n in ipairs(p.old) do old[i] = ns.ShortName(n) end
     facts[#facts + 1] = L["formerly: "] .. table.concat(old, ", ")
   end
-  if p.lang then facts[#facts + 1] = L["speaks %s"]:format(ns.LANG_BY_ID[ns.Lang(p)].name) end
   win.facts:SetText(table.concat(facts, " · "))
   win.timeline:SetText(#p.entries == 0 and ("|cff999999" .. L["No entries yet."] .. "|r") or "")
   local y, shown = 0, 0

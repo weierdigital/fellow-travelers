@@ -1,7 +1,6 @@
 -- Weggefährten: Sprache der Oberfläche. Grundsprache Englisch: im Code stehen die englischen Texte, ns.L["..."]
 -- liefert die Übersetzung (L_deDE.lua, L_frFR.lua) oder den englischen Text. Gewählt wird in den Optionen
 -- (Automatisch = Sprache des Spiels, sonst English/Deutsch/Français); ein Wechsel gilt nach /reload.
--- Die Flüstertexte des Botenraben sind davon getrennt: die richten sich nach der Sprache des Spielers (Gruss.lua).
 local _, ns = ...
 
 -- Name: englisch „Fellow Travelers“, im deutschen Spiel „Weggefährten“ (wie ## Title-deDE in der TOC).
@@ -51,18 +50,10 @@ function ns:ApplyLocale()
   for _, t in ipairs(ns.TAGS or {}) do t.short, t.text = L[t.short], L[t.text] end
   for i, s in ipairs(ns.STAR_TEXT or {}) do ns.STAR_TEXT[i] = L[s] end
   for k, s in pairs(ns.ROLE_TEXT or {}) do ns.ROLE_TEXT[k] = L[s] end
-  for _, l in ipairs(ns.LANGS or {}) do l.name = L[l.name] end
 end
 
 -- „1 Bewertung, Schnitt 5,0“ / „3 Bewertungen, Schnitt 4,3“ (s aus ns:Summary)
 function ns:RatingsText(s)
   if s.ratings == 1 then return L["1 rating, average %s"]:format(ns.Dec(s.avg)) end
   return L["%d ratings, average %s"]:format(s.ratings, ns.Dec(s.avg))
-end
-
--- Sprache des Botenraben für Spieler ohne eigene Wahl: wie die Oberfläche
-function ns:DefaultWhisperLang()
-  local a = active or ns:UILang()
-  if a == "deDE" then return "de" elseif a == "frFR" then return "fr" end
-  return "en"
 end

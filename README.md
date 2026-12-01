@@ -32,7 +32,7 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/fellow-travelers) o
 
 - **Rate your group** in one window: one line per player with stars, tags and note. Only people who were really
   there (5 minutes or a boss together); skipped groups stay available for 24 hours.
-- **Right-click a player > Rate** opens a profile with portrait, rating, whisper language and full history.
+- **Right-click a player > Rate** opens a profile with portrait, rating and full history.
   **Right-click yourself > Rate group.**
 - **Chronicle:** every meeting and rating with date, dungeon, level and role. Search, filters, sorting.
 - **Group finder:** stars and color marks (green: favorite, red: someone you avoid), also in
@@ -40,15 +40,12 @@ Download: [CurseForge](https://www.curseforge.com/wow/addons/fellow-travelers) o
 - **Group check, reunion and warning** when known players join, with a sound only you hear.
 - **Guild and friends are left out** of rating and notices, so you are not asked to rate the people you play with
   every day. Alts of Battle.net friends are recognized automatically.
-- **Optional raven:** a short friendly whisper after a 5-star rating, in English, German or French, in a relaxed,
-  roleplay or competitive style. Off by default, never in raids.
 - **Export / import** as text. English, German and French interface.
 
 ## Quiet by default
 
-After installing, nothing pops up and nothing is sent. You get a welcome line, a short tip after your first
-dungeons and one after your first rating. Everything else (window after every dungeon, raven, raid-leader
-heads-up) is opt-in under Options.
+After installing, nothing pops up and nothing is ever sent to anyone. You get a welcome line, a short tip after
+your first dungeons and one after your first rating. The window after every dungeon is opt-in under Options.
 
 ## Commands
 
@@ -67,8 +64,7 @@ heads-up) is opt-in under Options.
 
 **Can others see my ratings?** No. Everything stays in your SavedVariables. No sync, no online database.
 
-**What does the raven write?** Short, casual lines. At 1 star nothing about the person and no stars, only a polite
-goodbye. `/wf greet` shows examples. Off by default.
+**Does it whisper anyone?** No. Fellow Travelers never sends chat messages and never touches your ignore list.
 
 **Supported clients:** built and tested for WoW: Forever (Interface 16001).
 

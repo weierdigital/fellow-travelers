@@ -7,36 +7,15 @@ local RefreshUILang
 -- Was in den Einstellungen steht, in Gruppen. key = Option in ns.DEFAULTS
 local SECTIONS = {
   { title = "Basics", items = {
-    { key = "groupCheck", text = "Group check: when a group forms, show who you know" },
-    { key = "warnJoin", text = "Warn when someone with 1-2 stars joins" },
-    { key = "joinSound", text = "Play a sound when someone you rated joins (only you hear it)" },
+    { key = "joinNotice", text = "Tell me who I know when a group forms or someone joins (chat line and a sound, only for you)" },
     { key = "afterDungeon", text = "Show the group tab after every dungeon" },
     { key = "chatStars", text = "Stars in front of chat messages from rated players" },
     { key = "minimapButton", text = "Show the minimap button",
       set = function(on) ns:SetOpt("minimapButton", on) if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end end },
   } },
   { title = "More", items = {
-    { key = "reunionNotice", text = "Report a reunion when someone with 4-5 stars joins" },
     { key = "rateCircle", text = "Also rate guild members and friends in the group tab" },
     { key = "markKicks", text = "Tag players who were vote-kicked (reason as note)" },
-    { key = "tellLeader", text = "In a raid: offer to whisper the raid leader about players with 1-2 stars" },
-    { key = "logMeetings", text = "Write group meetings into the chronicle" },
-    { key = "pruneDays", text = "Remove unrated players after 90 days without contact",
-      get = function() return (ns:Opt("pruneDays") or 0) > 0 end,
-      set = function(on)
-        ns:SetOpt("pruneDays", on and 90 or 0)
-        if on then
-          local n = ns:Prune()
-          if n > 0 then ns:Print(L["%d unrated players removed."]:format(n)) end
-        end
-      end },
-  } },
-  { title = "Raven (whisper after rating)", column = 2, items = {
-    { key = "greetWhisper", text = "Whisper briefly at 5 and 1 star (in a dungeon only after you leave)" },
-    { key = "greetStyle", text = "Style", choice = "GREET_STYLES" },
-    { key = "greetMid", text = "Whisper at 2-4 stars too" },
-    { key = "ignoreOneStar", text = "At 1 star, put them on your ignore list afterwards" },
-    { key = "reunionWhisper", text = "At 5 stars whisper a short \"together again!\"" },
   } },
 }
 
@@ -62,7 +41,7 @@ local function BuildInto(f, withTitle)
   sub:SetText(L["Your own stars, tags and notes about other players. Everything stays on your computer."])
   top = top - 24
 
-  -- Zwei Spalten: links „Gruppe“, rechts Botenrabe, Anzeige, Sprache, Daten. Lange Texte brechen um.
+  -- Zwei Spalten: links die Häkchen, rechts Sprache und Daten. Lange Texte brechen um.
   local W = f.width or 680
   local colW = math.floor(W / 2) - 20
   local cols = { 16, math.floor(W / 2) + 4 }
@@ -75,28 +54,6 @@ local function BuildInto(f, withTitle)
   end
 
   local function Item(item, x, y)
-    if item.choice then
-      local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      label:SetPoint("TOPLEFT", f, "TOPLEFT", x + 8, y - 5)
-      label:SetText(L[item.text])
-      f.choices = f.choices or {}
-      local drop = ns:Dropdown(f, 170, {
-        title = L[item.text],
-        items = function()
-          local out = {}
-          for _, opt in ipairs(ns[item.choice]) do out[#out + 1] = { id = opt.id, text = L[opt.text] .. "  |cff999999" .. L[opt.tip] .. "|r" } end
-          return out
-        end,
-        get = function() return ns:Opt(item.key) end,
-        set = function(id) ns:SetOpt(item.key, id) end,
-      })
-      function drop:Refresh() -- auf dem Knopf nur der kurze Name
-        for _, opt in ipairs(ns[item.choice]) do if opt.id == ns:Opt(item.key) then self:SetText(L[opt.text]) end end
-      end
-      drop:SetPoint("TOPLEFT", f, "TOPLEFT", x + 70, y)
-      f.choices[#f.choices + 1] = { key = item.key, drop = drop }
-      return y - 28
-    end
     local c = ns:Check(f, L[item.text], function(on)
       if item.set then item.set(on) else ns:SetOpt(item.key, on) end
     end)
@@ -116,11 +73,9 @@ local function BuildInto(f, withTitle)
     return y - 8
   end
 
-  -- links Basics und More, rechts der Botenrabe (column = 2), darunter Sprache und Daten
+  -- links Basics und More, rechts Sprache und Daten
   local left, y = top, top
-  for _, sec in ipairs(SECTIONS) do
-    if sec.column == 2 then y = Section(sec, cols[2], y) else left = Section(sec, cols[1], left) end
-  end
+  for _, sec in ipairs(SECTIONS) do left = Section(sec, cols[1], left) end
 
   -- Sprache der Oberfläche
   y = Head(L["Addon language"], cols[2], y)
@@ -161,7 +116,6 @@ end
 
 local function RefreshChecks(f)
   if f.uiLang then RefreshUILang(f) end
-  for _, group in ipairs(f.choices or {}) do group.drop:Refresh() end
   for _, c in ipairs(f.checks or {}) do
     local item = c.item
     local on

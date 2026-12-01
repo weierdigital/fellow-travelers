@@ -148,7 +148,7 @@ end
 local editor
 local PW, PH = 400, 580
 local LOG_W = PW - 64
-local LOG_TOP = -330
+local LOG_TOP = -256
 
 local function SavePosition(f)
   local point, _, relPoint, x, y = f:GetPoint()
@@ -340,32 +340,10 @@ local function BuildEditor()
   row.stars:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -116)
   row.label:SetWidth(200)
   row.chipX, row.chipY, row.chipW, row.chipWrap = 20, -148, 64, true
-  row.hintX, row.hintY = 20, -196
-  row.hint:SetSize(PW - 40, 16)
-  row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -216)
-
-  -- Sprache fürs Flüstern
-  f.langHead = Heading(f, L["Whisper in"], -250)
-  f.langDrop = ns:Dropdown(row, 200, {
-    title = L["Whisper in"],
-    tip = L["Kept for all meetings. Unknown players get English."],
-    items = function() return ns:LangChoices() end,
-    get = function() return ns.LangChoice(row.player) end,
-    set = function(id)
-      local p = row:EnsurePlayer()
-      if not p then return end
-      ns:SetLang(p, id)
-      row:RefreshLang()
-      row:Refresh()
-      f.status:SetText(L["|cff66ff99language saved|r"])
-    end,
-  })
-  f.langDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -270)
-  function row:OnLang() f.langDrop:Refresh() end
+  row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -206)
 
   -- Verlauf
   local logHead = Heading(f, L["History"], LOG_TOP + 8)
-  f.logHead = logHead
   f.logCount = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.logCount:SetPoint("LEFT", logHead, "RIGHT", 6, 0)
   logHead.line:SetPoint("LEFT", f.logCount, "RIGHT", 8, 0)
@@ -391,10 +369,7 @@ local function BuildEditor()
   -- Kurzwege für Tests und andere Module
   f.stars, f.chips, f.note = row.stars, row.chips, row.note
 
-  f:SetScript("OnHide", function()
-    row:Save()
-    if ns.FlushGreetings then ns:FlushGreetings() end -- Botenrabe: erst beim Schließen, nicht bei jedem Sternklick
-  end)
+  f:SetScript("OnHide", function() row:Save() end)
   f:Hide()
   return f
 end
@@ -427,17 +402,6 @@ function ns:OpenEditor(info, p, entry)
     editor.status:SetText(e and L["adds to the entry from %s"]:format(ns.Date(e.t)) or L["new rating, a click saves at once"])
   end
   SetPortrait(editor, info and info.unit, (info and info.class) or (p and p.class))
-  -- Sprache nur, wenn der Botenrabe flüstert; sonst rückt der Verlauf nach oben
-  local raven = ns:RavenOn()
-  editor.langHead:SetShown(raven)
-  editor.langHead.line:SetShown(raven)
-  editor.langDrop:SetShown(raven)
-  local top = raven and LOG_TOP or (LOG_TOP + 74)
-  editor.logHead:ClearAllPoints()
-  editor.logHead:SetPoint("TOPLEFT", editor, "TOPLEFT", 18, top + 8)
-  editor.log:ClearAllPoints()
-  editor.log:SetPoint("TOPLEFT", editor, "TOPLEFT", 20, top - 12)
-  editor.log:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -34, 44)
   RefreshFacts(editor)
   RefreshLog(editor)
   Place(editor)

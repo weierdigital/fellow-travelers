@@ -125,8 +125,7 @@ def test_secret_values_are_ignored(addon):
     assert any("nicht lesen" in m for m in addon.printed())
 
 
-RAVEN_ON = "ns:SetOpt('greetWhisper', true) ns:SetOpt('ignoreOneStar', true) ns:SetOpt('reunionWhisper', true) "
-GP = "local gp for _, f in ipairs(_frames) do if rawget(f, 'raidNote') then gp = f end end "
+GP = "local gp for _, f in ipairs(_frames) do if rawget(f, 'auto') and rawget(f, 'pick') then gp = f end end "
 EDITOR = "local ed for _, fr in ipairs(_frames) do if rawget(fr, 'isEditor') then ed = fr end end "
 
 
@@ -256,12 +255,6 @@ def test_join_warning_and_meetings(addon):
     assert addon.run("local p = ns:Find('Lia-MirageRaceway') return p.entries[#p.entries].zone") == "Die Todesminen"
 
 
-def test_no_meetings_when_disabled(addon):
-    addon.run(f"ns:SetOpt('logMeetings', false) _setGroup({{ {PARTY_A} }})")
-    addon.fire("GROUP_ROSTER_UPDATE")
-    assert players(addon) == 0
-
-
 def test_after_dungeon_window_includes_leavers_and_saves(addon):
     addon.run("ns:SetOpt('afterDungeon', true)")  # ab Werk aus
     addon.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
@@ -375,8 +368,7 @@ def test_prune_removes_only_old_unrated():
     assert a.run("return ns:Prune()") == 1
     names = sorted(p.name for p in a.run("return ns.db.players").values())
     assert names == ["Bewertet-Everlook", "Neu-Everlook", "NurNotiz-Everlook"]
-    a.run("ns:SetOpt('pruneDays', 0) _now = _now + 365 * 86400")
-    assert a.run("return ns:Prune()") == 0
+    assert a.run("return ns:Prune(0)") == 0
 
 
 def test_prune_runs_on_load():
@@ -473,59 +465,11 @@ def leave_instance(addon):
     addon.run("_runTimers() _runTimers()")
 
 
-def test_raven_waits_for_leaving_the_dungeon(addon):
-    addon.run(RAVEN_ON)
-    dungeon_group(addon)
-    addon.run("ns:SetLang(ns:Resolve({ name = 'Lia-MirageRaceway', guid = 'Player-2-000000C2' }), 'de')")
-    rate_group(addon, {"Brakk": 1, "Lia": 5})
-    assert whispers(addon) == []
-    assert any("wartet" in m for m in addon.printed())
-    leave_instance(addon)
-    ws = {w["target"]: w["msg"] for w in whispers(addon)}
-    assert set(ws) == {"Brakk-Everlook", "Lia-MirageRaceway"}
-    assert ws["Lia-MirageRaceway"].startswith("{rt1} ") and "5 Sterne" in ws["Lia-MirageRaceway"]
-    assert "stern" not in ws["Brakk-Everlook"].lower()  # bei 1 Stern keine Sterne erwähnen
-    assert addon.run("return _ignored['Brakk-Everlook']") is True
-    assert addon.run("return _ignored['Lia-MirageRaceway']") is None
-    assert any("Ignorierliste" in m for m in addon.printed())
-    assert any("Botenrabe ist unterwegs: 2 Briefe" in m for m in addon.printed())
-    # nochmal speichern oder ändern: kein zweiter Brief in derselben Gruppe
-    addon.run("ns:OpenGroupRating(true)")
-    rate_group(addon, {"Lia": 1, "Brakk": 5})
-    addon.run("_runTimers()")
-    assert len(whispers(addon)) == 2
-
-
 def test_raven_only_five_and_one_by_default(addon):
     dungeon_group(addon)
     rate_group(addon, {"Brakk": 3, "Lia": 4})
     leave_instance(addon)
     assert whispers(addon) == []
-
-
-def test_raven_mid_option_and_last_stars_count(addon):
-    addon.run(RAVEN_ON)
-    addon.run("ns:SetOpt('greetMid', true)")
-    addon.run(f"_units.party1 = {PARTY_B}")
-    addon.run("ns:OpenEditor(ns:UnitInfo('party1'))")
-    # mehrere Klicks im Fenster: nur der letzte Stand geht raus, erst beim Schließen
-    for stars in (1, 2, 3):
-        addon.run(f"ns:RateInfo(ns:UnitInfo('party1'), {{ stars = {stars} }})")
-    assert whispers(addon) == []
-    addon.run("ns:FlushGreetings()")
-    ws = whispers(addon)
-    assert len(ws) == 1 and "Lia" in ws[0]["msg"] and "stern" not in ws[0]["msg"].lower()
-    assert addon.run("return _ignored['Lia-MirageRaceway']") is None
-
-
-def test_raven_ignore_works_without_whisper(addon):
-    addon.run(RAVEN_ON)
-    addon.run("ns:SetOpt('greetWhisper', false)")
-    dungeon_group(addon)
-    rate_group(addon, {"Brakk": 1, "Lia": 5})
-    leave_instance(addon)
-    assert whispers(addon) == []
-    assert addon.run("return _ignored['Brakk-Everlook']") is True
 
 
 def test_raven_off_sends_nothing(addon):
@@ -534,31 +478,6 @@ def test_raven_off_sends_nothing(addon):
     rate_group(addon, {"Brakk": 1, "Lia": 5})
     leave_instance(addon)
     assert whispers(addon) == [] and addon.run("return next(_ignored)") is None
-
-
-def test_greeting_texts_short_and_safe(addon):
-    seen = set()
-    classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
-               "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"]
-    for i in range(400):
-        me = classes[i % len(classes)]
-        stars = i % 5 + 1
-        msg = addon.run(f"""math.randomseed({i})
-            _units.player.class = '{me}'
-            local roles = {{ 'TANK', 'HEALER', 'DAMAGER', 'NONE' }}
-            local d = ({{ 'Die Todesminen', [[Der Tempel von Atal'Hakkar]], 'Uldaman', nil }})[{i} % 4 + 1]
-            local tags = ({{ nil, {{ afk = true }}, {{ nett = true }}, {{ ninja = true }} }})[{i} % 4 + 1]
-            return ns:GreetingText({{ name = 'Lia', stars = {stars}, role = roles[{i} % 3 + 1], class = 'HUNTER',
-                                      tags = tags, dungeon = d, ignore = {i} % 2 == 0 }})""")
-        assert len(msg.encode("utf-8")) <= 160 and "Lia" in msg and "%" not in msg  # kurz
-        assert "durch Die" not in msg and "durch Der" not in msg
-        assert not any(c in msg for c in "→≈★…—–;")
-        if stars <= 3:
-            assert "stern" not in msg.lower()
-        seen.add(msg)
-    assert len(seen) > 220  # viel Abwechslung
-    addon.g.SlashCmdList.WEGGEFAEHRTEN("gruss")
-    assert len([m for m in addon.printed() if "|cffff80ff" in m]) == 5
 
 
 DUMP = (
@@ -588,18 +507,16 @@ def group_rows(addon):
 def test_ratings_in_dungeon_survive_reload_no_second_prompt():
     a = Addon()
     a.run("ns:SetOpt('afterDungeon', true)")
-    a.run(RAVEN_ON)
     a.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     a.fire("GROUP_ROSTER_UPDATE")
     a.fire("PLAYER_ENTERING_WORLD")
     a.run("ns:RateInfo(ns:UnitInfo('party1'), { stars = 4 }) ns:RateInfo(ns:UnitInfo('party2'), { stars = 5 })")
-    a.run("ns:FlushGreetings()")  # im Dungeon: Briefe warten
     b = reload_in_dungeon(a)
     b.fire("LFG_COMPLETION_REWARD")
     b.run("_runTimers()")
     assert group_rows(b) == []  # alle schon bewertet: kein Fenster
     leave_instance(b)
-    assert {w["target"] for w in whispers(b)} == {"Lia-MirageRaceway"}  # 5 Sterne: Brief überlebt /reload, 4 Sterne: keiner
+    assert whispers(b) == []  # der Addon flüstert nie
     # nachträglich geöffnet: Sterne vorbelegt, keine doppelte Bewertung
     b.run("ns:OpenGroupRating(true)")
     stars = {r.info.name: r.stars.value for r in group_rows(b)}
@@ -698,10 +615,9 @@ def test_chronik_filters(addon):
 
 
 def test_group_check_and_reunion(addon):
-    addon.run(RAVEN_ON)
     addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5, note = 'Top' }})")
-    addon.run(f"_units.party1 = {PARTY_A} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 2 }}) _now = _now + 86400 wipe(ns.outbox)")
-    # neue Gruppe mit beiden: ein Gruppen-Check, Wiedersehens-Flüstern an Lia
+    addon.run(f"_units.party1 = {PARTY_A} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 2 }}) _now = _now + 86400")
+    # neue Gruppe mit beiden: ein Gruppen-Check
     addon.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }})")
     addon.fire("GROUP_ROSTER_UPDATE")
     addon.run("_runTimers()")
@@ -709,9 +625,7 @@ def test_group_check_and_reunion(addon):
     assert len(checks) == 1 and "2 von 2" in checks[0] and "Lia" in checks[0] and "Brakk" in checks[0]
     assert "Schnitt 3,5" in checks[0]
     assert not any("Wiedersehen" in m for m in addon.printed())  # Startaufstellung: steht schon im Check
-    ws = whispers(addon)
-    assert len(ws) == 1 and ws[0]["target"] == "Lia-MirageRaceway"
-    # Lia geht und kommt später wieder: grüne Meldung, aber kein zweites Flüstern (Pause 6 h)
+    # Lia geht und kommt später wieder: grüne Meldung
     addon.run(f"_setGroup({{ {PARTY_A} }})")
     addon.fire("GROUP_ROSTER_UPDATE")
     addon.run(f"_now = _now + 600 ns.session.members['Player-2-000000C2'] = nil "
@@ -719,32 +633,32 @@ def test_group_check_and_reunion(addon):
               f"_setGroup({{ {PARTY_A}, {PARTY_B} }})")
     addon.fire("GROUP_ROSTER_UPDATE")
     assert any("Wiedersehen" in m and "Lia" in m and "Top" in m for m in addon.printed())
-    assert len(whispers(addon)) == 1
+    assert whispers(addon) == []
     addon.g.SlashCmdList.WEGGEFAEHRTEN("check")
     assert len([m for m in addon.printed() if "Gruppen-Check" in m]) == 2
 
 
-def test_reunion_respects_options(addon):
-    addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5 }}) _now = _now + 86400 wipe(ns.outbox)")
-    addon.run("ns:SetOpt('reunionWhisper', false) ns:SetOpt('groupCheck', false)")
-    addon.run(f"_setGroup({{ {PARTY_B} }})")
+def test_join_notice_off_is_silent(addon):
+    addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5 }}) "
+              f"_units.party2 = {PARTY_A} ns:RateInfo(ns:UnitInfo('party2'), {{ stars = 1 }}) _now = _now + 86400")
+    addon.run("ns:SetOpt('joinNotice', false) _sounds = {} PlaySound = function(id) table.insert(_sounds, id) end")
+    addon.run(f"_setGroup({{ {PARTY_A}, {PARTY_B} }})")
     addon.fire("GROUP_ROSTER_UPDATE")
     addon.run("_runTimers()")
-    assert whispers(addon) == []
-    assert not any("Gruppen-Check" in m for m in addon.printed())
-    assert any("Wiedersehen" in m for m in addon.printed())  # ohne Check meldet es jeden einzeln
+    assert not any(k in m for m in addon.printed() for k in ("Gruppen-Check", "Wiedersehen", "Warnung"))
+    assert addon.run("return #_sounds") == 0
 
 
 def test_settings_window_toggles_options(addon):
     addon.g.SlashCmdList.WEGGEFAEHRTEN("optionen")
     checks = addon.run("local out = {} for _, f in ipairs(_frames) do if rawget(f, 'item') then out[#out+1] = f end end return out")
     by_key = {c.item.key: c for c in checks.values()}
-    assert {"groupCheck", "reunionWhisper", "greetWhisper", "ignoreOneStar", "pruneDays"} <= set(by_key)
-    assert by_key["pruneDays"].GetChecked(by_key["pruneDays"])
-    c = by_key["reunionWhisper"]
+    assert set(by_key) == {"joinNotice", "afterDungeon", "chatStars", "minimapButton", "rateCircle", "markKicks"}
+    assert by_key["joinNotice"].GetChecked(by_key["joinNotice"])
+    c = by_key["joinNotice"]
     c.SetChecked(c, False)
     c.GetScript(c, "OnClick")(c)
-    assert addon.run("return ns:Opt('reunionWhisper')") is False
+    assert addon.run("return ns:Opt('joinNotice')") is False
 
 
 # Sprache und Profilfenster ---------------------------------------------------------------------------
@@ -763,32 +677,6 @@ def pick(addon, owner_code, text):
 
 
 FR_WORDS = ("Salut", "Coucou", "merci", "Merci", "GG", "Yo")
-
-
-def test_profile_window_sets_language_and_keeps_it(addon):
-    addon.run(f"_units.target = {PARTY_B}")
-    open_from_menu(addon, "{ unit = 'target' }")
-    # neuer Spieler: Verlauf leer, Sprache unbekannt (= Englisch) vorgewählt
-    assert "ersten Mal" in addon.run(EDITOR + "return ed.logEmpty:GetText()")
-    assert "Unbekannt" in addon.run(EDITOR + "return ed.langDrop:GetText()")
-    # Französisch wählen (Dropdown), ohne zu bewerten: Spieler wird angelegt und bleibt (auch beim Aufräumen)
-    texts, chosen = pick(addon, EDITOR + "ed.langDrop:Click()", "Français")
-    assert texts == ["Unbekannt (Englisch)", "Deutsch", "English", "Français"]
-    addon.run(EDITOR + "ed:Hide()")
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "fr"
-    addon.run("_now = _now + 400 * 86400 ns:Prune()")
-    assert addon.run("return ns:Find('Lia-MirageRaceway') ~= nil")
-    # nächstes Treffen: Sprache ist noch gesetzt
-    open_from_menu(addon, "{ unit = 'target' }")
-    assert addon.run(EDITOR + "return ed.langDrop:GetText()") == "Français"
-    pick(addon, EDITOR + "ed.langDrop:Click()", "Deutsch")
-    addon.run(EDITOR + "ed:Hide()")
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "de"
-    # zurück auf unbekannt: keine Sprache mehr, Flüstern auf Englisch
-    open_from_menu(addon, "{ unit = 'target' }")
-    pick(addon, EDITOR + "ed.langDrop:Click()", "Unbekannt")
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") is None
-    assert addon.run("return ns.Lang(ns:Find('Lia-MirageRaceway'))") == "en"
 
 
 def test_profile_window_shows_log_of_earlier_meetings(addon):
@@ -812,85 +700,9 @@ def test_profile_window_shows_log_of_earlier_meetings(addon):
     assert addon.run(EDITOR + "return ed.note:GetText()") == "Erstes Mal"
 
 
-def test_raven_whispers_in_players_language(addon):
-    addon.run(RAVEN_ON)
-    addon.run(f"_units.party1 = {PARTY_B} ns:SetLang(ns:Resolve(ns:UnitInfo('party1')), 'fr')")
-    addon.run(f"_units.party2 = {PARTY_A} ns:SetLang(ns:Resolve(ns:UnitInfo('party2')), 'en')")
-    addon.run("ns:RateInfo(ns:UnitInfo('party1'), { stars = 5 }) ns:RateInfo(ns:UnitInfo('party2'), { stars = 5 })")
-    addon.run("ns:FlushGreetings()")
-    ws = {w["target"]: w["msg"] for w in whispers(addon)}
-    assert "étoiles" in ws["Lia-MirageRaceway"] and "Sterne" not in ws["Lia-MirageRaceway"]
-    assert "stars" in ws["Brakk-Everlook"] and "Sterne" not in ws["Brakk-Everlook"]
-
-
-def test_reunion_whisper_in_players_language(addon):
-    addon.run(RAVEN_ON)
-    addon.run(f"_units.party1 = {PARTY_B} ns:RateInfo(ns:UnitInfo('party1'), {{ stars = 5 }}) "
-              "ns:SetLang(ns:Find('Lia-MirageRaceway'), 'fr') _now = _now + 86400 wipe(ns.outbox)")
-    addon.run(f"_setGroup({{ {PARTY_B} }})")
-    addon.fire("GROUP_ROSTER_UPDATE")
-    addon.run("_runTimers()")
-    ws = whispers(addon)
-    assert len(ws) == 1 and any(w in ws[0]["msg"] for w in ("Salut", "Coucou", "Oh,", "Yo", "!"))
-    texts = addon.run("return ns.GREET_TEXTS.fr.REUNION")
-    assert ws[0]["msg"] in [t.replace("%s", "Lia") for t in texts.values()]
-
-
-def test_group_row_language_dropdown(addon):
-    dungeon_group(addon)
-    find = "local row for _, f in ipairs(_frames) do if rawget(f, 'groupRow') and f.info and f.info.name == 'Lia' then row = f end end "
-    row = [r for r in group_rows(addon) if r.info.name == "Lia"][0]
-    assert "?" in row.langBtn.text.GetText(row.langBtn.text)  # unbekannt
-    texts, chosen = pick(addon, find + "row.langBtn:Click()", "Français")
-    assert chosen == ["Unbekannt (Englisch)"] and len(texts) == 4
-    assert addon.run("return ns:Find('Lia-MirageRaceway').lang") == "fr"
-    assert row.langBtn.text.GetText(row.langBtn.text) == "FR"
-
-
-def test_greeting_texts_all_languages_short_and_safe(addon):
-    for lang in ("en", "fr"):
-        seen = set()
-        for i in range(300):
-            stars = i % 5 + 1
-            msg = addon.run(f"""math.randomseed({i})
-                local roles = {{ 'TANK', 'HEALER', 'DAMAGER', 'NONE' }}
-                local tags = ({{ nil, {{ afk = true }}, {{ nett = true }}, {{ ninja = true }} }})[{i} % 4 + 1]
-                return ns:GreetingText({{ name = 'Lia', stars = {stars}, role = roles[{i} % 4 + 1], class = 'HUNTER',
-                                          tags = tags, dungeon = 'Die Todesminen', ignore = {i} % 2 == 0, lang = '{lang}' }})""")
-            assert len(msg.encode("utf-8")) <= 180 and "Lia" in msg and "%" not in msg
-            assert "Todesminen" not in msg  # deutsche Dungeonnamen nur auf Deutsch
-            assert not any(c in msg for c in "→≈★…—–;œ")
-            if stars <= 3:
-                assert "star" not in msg.lower() and "étoile" not in msg.lower()
-            seen.add(msg)
-        assert len(seen) > 120, lang
-    addon.g.SlashCmdList.WEGGEFAEHRTEN("gruss fr")
-    assert any("|cffff80ff" in m and ("Salut" in m or "Coucou" in m or "merci" in m.lower() or "GG" in m or "Yo" in m)
-               for m in addon.printed())
-
-
-# Texte loben Person und Spiel, behaupten aber nichts über den Verlauf (nach einem Wipe klänge das ironisch)
 RUN_CLAIMS = ("tod", "gestorben", "sorgen", "smooth", "am leben", "durchgetragen", "weggeblockt", "noch nie", "seit tagen",
               "lief", "death", "died", "alive", "carried", "worried", "held everything", "in days", "went fine",
               "mort", "en vie", "portés", "stress", "tout seul", "encaissé", "depuis des jours", "bien passé", "wipe")
-
-
-def test_positive_texts_make_no_claims_about_the_run(addon):
-    texts = addon.run("""local out = {}
-        for lang, t in pairs(ns.GREET_TEXTS) do
-          for stars = 3, 5 do
-            for _, list in pairs(t.CORE[stars]) do for _, x in ipairs(list) do out[#out+1] = x end end
-            for _, x in ipairs(t.CORE_DUNGEON and t.CORE_DUNGEON[stars] or {}) do out[#out+1] = x end
-            for _, x in ipairs(t.RATED[stars] or {}) do out[#out+1] = x end
-            for _, x in ipairs(t.CLOSER[stars]) do out[#out+1] = x end
-          end
-          for _, x in ipairs(t.TAG_CORE.nett) do out[#out+1] = x end
-          for _, x in ipairs(t.REUNION) do out[#out+1] = x end
-        end
-        return out""")
-    for text in texts.values():
-        low = text.lower()
-        assert not any(c in low for c in RUN_CLAIMS), text
 
 
 def self_menu(addon):
@@ -927,18 +739,14 @@ def test_raid_window_sorted_by_role(addon):
     order = addon.run(GP + "local out = {} for i, r in ipairs(gp.rows) do if r.info then out[i] = r.info.role end end return out")
     assert list(order.values()) == ["TANK"] * 2 + ["HEALER"] * 3 + ["DAMAGER"] * 8
     assert not any(c._shown for r in rows for c in r.chips.values())  # Markierungen über das Marken-Menü
-    # Sterne und Sprache direkt in der Zeile, Speichern klappt
+    # Sterne direkt in der Zeile, Speichern klappt
     r = [x for x in rows if x.info.name == "Mit11"][0]
     r.stars.buttons[4].Click(r.stars.buttons[4])
-    r.langBtn.Click(r.langBtn)  # ohne MenuUtil: weiterschalten, unbekannt > Deutsch
     addon.run("ns:SaveGroupRating()")
-    p = "ns:Find('Mit11-Everlook')"
-    assert addon.run(f"return ns:LastRating({p}).stars") == 4
-    assert addon.run(f"return ns.Lang({p})") == "de"
+    assert addon.run("return ns:LastRating(ns:Find('Mit11-Everlook')).stars") == 4
 
 
-def test_raid_never_whispers_automatically(addon):
-    addon.run(RAVEN_ON)
+def test_raid_never_whispers(addon):
     units = ", ".join(f"{{ name = 'Mit{i:02d}', guid = 'Player-1-R{i:02d}', class = 'WARRIOR', level = 80, role = 'DAMAGER' }}"
                       for i in range(8))
     # Mit00 kennen wir mit 5 Sternen: im Raid kein Wiedersehens-Flüstern
@@ -953,16 +761,13 @@ def test_raid_never_whispers_automatically(addon):
     for name, n in (("Mit01", 5), ("Mit02", 1)):
         r = rows[name]
         r.stars.buttons[n].Click(r.stars.buttons[n])
-    assert "flüstern" not in (rows["Mit01"].hint.text.GetText(rows["Mit01"].hint.text) or "")
     addon.run("ns:SaveGroupRating() _runTimers() _runTimers()")
     assert addon.run("return #_whispers") == 0
     assert addon.run("return ns:LastRating(ns:Find('Mit01-Everlook')).stars") == 5
-    assert addon.run(GP + "return gp.raidNote:IsShown() and not gp.greet:IsShown()")
-    # Testgruß im Profilfenster bleibt erlaubt (von Hand)
 
 
 def test_defaults_whisper_nobody(addon):
-    # ab Werk: kein Botenrabe, kein Ignorieren, kein Wiedersehens-Flüstern
+    # der Addon flüstert nie und setzt niemanden auf die Ignorierliste
     dungeon_group(addon)
     rate_group(addon, {"Brakk": 1, "Lia": 5})
     leave_instance(addon)
@@ -976,11 +781,11 @@ def test_main_window_tabs(addon):
     addon.run("ns:OpenSettings()")
     assert main().current == "optionen"
     checks = addon.run("local gp for _, f in ipairs(_frames) do if rawget(f, 'checks') and #rawget(f, 'checks') > 0 then gp = f end end return gp")
-    greet = [c for c in checks.checks.values() if c.item.key == "greetWhisper"][0]
-    assert greet.GetChecked(greet) is False
-    greet.SetChecked(greet, True)
-    greet.Click(greet)
-    assert addon.run("return ns:Opt('greetWhisper')") is True
+    auto = [c for c in checks.checks.values() if c.item.key == "afterDungeon"][0]
+    assert auto.GetChecked(auto) is False
+    auto.SetChecked(auto, True)
+    auto.Click(auto)
+    assert addon.run("return ns:Opt('afterDungeon')") is True
     # Rechtsklick auf den Minikartenknopf schaltet Optionen um, Linksklick ohne Gruppe zeigt die Chronik
     addon.run("Weggefaehrten_OnCompartmentClick(nil, 'LeftButton')")
     assert main().current == "chronik" and main()._shown
@@ -1025,63 +830,12 @@ def test_ui_language_follows_client_and_option():
     menu = b.run("local m = _NewMenu() _menus.MENU_UNIT_SELF(nil, m, { unit = 'player' }) return m")
     assert [i.text for i in menu["items"].values() if i.kind == "button"] == ["Rate group"]
     assert b.run("return ns.TAG_BY_ID.tank.text") == "Good tank"
-    assert b.run("return ns.Lang(nil)") == "en"  # Botenrabe flüstert Fremden auf Englisch
     assert b.run("return ns.TITLE") == "Fellow Travelers"
     c = Addon(saved="_locale = 'frFR'")
     assert c.run("return ns.TAG_BY_ID.tank.text") == "Bon tank" and c.run("return ns.StarLabel(5)").find("Très bien") > 0
     # Option schlägt die Spielsprache (gilt nach /reload)
     d = Addon(saved="_locale = 'frFR' WeggefaehrtenDB = { players = {}, options = { uiLang = 'deDE' } }")
     assert d.run("return ns.TAG_BY_ID.tank.text") == "Guter Tank" and d.run("return ns.TITLE") == "Weggefährten"
-
-
-def test_whisper_styles_short_safe_and_different(addon):
-    addon.run(RAVEN_ON)
-    for style in ("rp", "pro"):
-        for lang in ("de", "en", "fr"):
-            for i in range(120):
-                stars = i % 5 + 1
-                msg = addon.run(f"""math.randomseed({i})
-                    local roles = {{ 'TANK', 'HEALER', 'DAMAGER', 'NONE' }}
-                    return ns:GreetingText({{ name = 'Lia', stars = {stars}, role = roles[{i} % 4 + 1], class = 'HUNTER',
-                      dungeon = 'Die Todesminen', ignore = {i} % 2 == 0, lang = '{lang}', style = '{style}' }})""")
-                assert len(msg.encode("utf-8")) <= 180 and "Lia" in msg and "%" not in msg, msg
-                assert not any(c in msg for c in "→≈★…—–;œ"), msg
-                if stars <= 3:
-                    assert "stern" not in msg.lower() and "star" not in msg.lower() and "étoile" not in msg.lower(), msg
-                if lang != "de":
-                    assert "Todesminen" not in msg
-            reunion = addon.run(f"return ns:ReunionText('Lia', '{lang}', '{style}')")
-            assert "Lia" in reunion
-    # positive Texte der Stile behaupten nichts über den Run
-    texts = addon.run("""local out = {}
-        for _, byLang in pairs(ns.GREET_STYLE_TEXTS) do for _, t in pairs(byLang) do
-          for stars = 3, 5 do
-            for _, list in pairs(t.CORE[stars]) do for _, x in ipairs(list) do out[#out+1] = x end end
-            for _, x in ipairs(rawget(t, 'CORE_DUNGEON') and t.CORE_DUNGEON[stars] or {}) do out[#out+1] = x end
-            for _, x in ipairs(t.CLOSER[stars]) do out[#out+1] = x end
-          end
-          for _, x in ipairs(t.REUNION) do out[#out+1] = x end
-        end end
-        return out""")
-    for text in texts.values():
-        assert not any(c in text.lower() for c in RUN_CLAIMS), text
-    # Option wählt den Stil: Rollenspiel klingt anders als entspannt
-    addon.run("ns:SetOpt('greetStyle', 'rp')")
-    msgs = {addon.run(f"math.randomseed({i}) return ns:GreetingText({{ name = 'Lia', stars = 5, role = 'TANK', lang = 'de' }})")
-            for i in range(20)}
-    assert all(any(w in m for w in ("Euch", "Euer", "Ihr", "Eure", "Gefährten", "Abenteuer", "Glück")) for m in msgs), msgs
-    addon.g.SlashCmdList.WEGGEFAEHRTEN("gruss en pro")
-    assert any("|cffff80ff" in m and ("GG" in m or "gg" in m or "Huge" in m) for m in addon.printed())
-
-
-def test_style_choice_in_options(addon):
-    addon.run("ns:OpenSettings()")
-    find = "local g for _, f in ipairs(_frames) do if rawget(f, 'choices') then g = f.choices[1] end end "
-    group = addon.run(find + "return g")
-    assert group.key == "greetStyle" and group.drop.GetText(group.drop) == "Entspannt"
-    texts, chosen = pick(addon, find + "g.drop:Click()", "Ehrgeizig")
-    assert len(texts) == 3 and chosen[0].startswith("Entspannt")
-    assert addon.run("return ns:Opt('greetStyle')") == "pro" and group.drop.GetText(group.drop) == "Ehrgeizig"
 
 
 def test_minimap_button_outside_and_toggle(addon):
@@ -1101,22 +855,6 @@ def raid_of(addon, n, leader=0, extra=""):
     addon.run(f"_setGroup({{ {units} }}, true) "
               f"function UnitIsGroupLeader(u) return _units[u] ~= nil and _units[u].name == 'Mit{leader:02d}' end {extra}")
     addon.fire("GROUP_ROSTER_UPDATE")
-
-
-def test_bad_player_joins_raid_asks_before_telling_leader(addon):
-    addon.run("ns:SetOpt('tellLeader', true)")  # ab Werk aus
-    addon.run("_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
-              "ns:Rate(ns:Resolve({ name = 'Mit03', guid = 'Player-1-R03' }), { stars = 1, tags = { ninja = true } })")
-    raid_of(addon, 8, leader=0)
-    assert addon.run("return #_sounds") == 1  # nur für dich, kein Bildschirm-Text
-    popup = [p for p in addon.g._popups.values() if p.name == "WEGGEFAEHRTEN_TELL_LEADER"]
-    assert len(popup) == 1 and whispers(addon) == []  # erst fragen
-    data = popup[0].data
-    assert data.target == "Mit00-Everlook" and "Mit03" in data.msg and "1 von 5" in data.msg and "Ninja" in data.msg
-    addon.run("StaticPopupDialogs.WEGGEFAEHRTEN_TELL_LEADER.OnAccept(nil, _popups[1].data)")
-    assert whispers(addon) == [{"msg": data.msg, "kind": "WHISPER", "target": "Mit00-Everlook"}]
-    addon.fire("GROUP_ROSTER_UPDATE")  # je Spieler nur einmal fragen
-    assert len([p for p in addon.g._popups.values() if p.name == "WEGGEFAEHRTEN_TELL_LEADER"]) == 1
 
 
 def test_no_leader_popup_in_party_or_when_leading(addon):
@@ -1157,7 +895,7 @@ def test_chronik_search_in_notes_and_sorting(addon):
 def test_export_import_roundtrip():
     a = Addon()
     a.run("local p = ns:Resolve({ name = 'Lia-MirageRaceway', guid = 'Player-2-C2', class = 'PRIEST' }) "
-          "ns:Rate(p, { stars = 5, tags = { heal = true }, note = 'Top~Heilerin | 100%' }) ns:SetLang(p, 'fr') "
+          "ns:Rate(p, { stars = 5, tags = { heal = true }, note = 'Top~Heilerin | 100%' }) p.lang = 'fr' "
           "ns:AddMeeting(p, { level = 30 }, 'Die Todesminen')")
     text = a.run("return ns:ExportText()")
     assert text.startswith("FT1\nP~") and "|" not in text
@@ -1176,7 +914,7 @@ def test_export_import_roundtrip():
 
 
 def test_demo_data_is_never_saved_and_never_whispers(addon):
-    addon.run(RAVEN_ON + "ns:Rate(ns:Resolve({ name = 'Echt' }), { stars = 4 }) _runTimers() _whispers = {}")
+    addon.run("ns:Rate(ns:Resolve({ name = 'Echt' }), { stars = 4 }) _runTimers() _whispers = {}")
     addon.g.SlashCmdList.WEGGEFAEHRTEN("demo")
     assert players(addon) == 6 and addon.run("return ns:Find('Echt-Everlook')") is None
     assert len(group_rows(addon)) == 5
@@ -1251,7 +989,7 @@ def test_earlier_groups_stay_for_a_day(addon):
     b = reload_in_dungeon(addon, minutes=60)
     assert b.run("return #ns.recent") == 2
     b.run("ns:OpenGroupRating(false)")
-    gp = "local gp for _, f in ipairs(_frames) do if rawget(f, 'raidNote') then gp = f end end "
+    gp = "local gp for _, f in ipairs(_frames) do if rawget(f, 'auto') and rawget(f, 'pick') then gp = f end end "
     texts, chosen = pick(b, gp + "gp.pick:Click()", "Todesminen")
     assert len(texts) == 3 and sum("Todesminen" in t for t in texts) == 2  # aktuelle + 2 frühere
     assert {r.info.name for r in group_rows(b)} == {"Brakk", "Lia"}
@@ -1307,7 +1045,7 @@ GUILDIE = "{ name = 'Gildi', guid = 'Player-1-G1', class = 'WARRIOR', level = 50
 
 
 def test_guild_and_friends_are_left_out(addon):
-    addon.run(RAVEN_ON + CIRCLE_STUBS + "_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
+    addon.run(CIRCLE_STUBS + "_sounds = {} function PlaySound(id) table.insert(_sounds, id) end "
               "ns:Rate(ns:Resolve({ name = 'Gildi', guid = 'Player-1-G1' }), { stars = 1 }) _runTimers() _whispers = {}")
     addon.run(f"_now = _now + 99999 _setGroup({{ {PARTY_A}, {PARTY_B}, {GUILDIE} }}) _instance = {{ true, 'party', 'Die Todesminen' }}")
     addon.fire("GROUP_ROSTER_UPDATE")
@@ -1359,7 +1097,7 @@ def test_quiet_defaults_and_tips():
     # erste Bewertung: ein Tipp, nur einmal
     a.run("ns:Rate(ns:Resolve({ name = 'Lia-MirageRaceway' }), { stars = 4 }) ns:Rate(ns:Resolve({ name = 'Mia' }), { stars = 3 })")
     assert sum("Tooltip" in m and "Tipp" in m for m in a.printed()) == 1
-    assert a.run("return ns:Opt('tellLeader')") is False and a.run("return ns:Opt('greetWhisper')") is False
+    assert a.run("return ns:Opt('afterDungeon')") is False
 
 
 def test_wipe_does_not_open_the_window(addon):
@@ -1408,24 +1146,16 @@ def test_wipe_then_leaving_alive_or_leaving_group_asks():
     assert {r.info.name for r in group_rows(b)} == {"Brakk"}
 
 
-def test_simple_windows_without_raven(addon):
-    # Botenrabe aus (ab Werk): keine Sprachspalte in der Gruppe, kein Abschnitt „Flüstern auf“ im Profil
-    dungeon_group(addon)
-    row = group_rows(addon)[0]
-    assert not row.langBtn._shown
-    addon.run(f"_units.target = {PARTY_B}")
-    open_from_menu(addon, "{ unit = 'target' }")
-    assert not addon.run(EDITOR + "return ed.langDrop:IsShown()")
-    # Rabe an: beides wieder da
-    addon.run(RAVEN_ON + "ns:OpenGroupRating(false)")
-    assert group_rows(addon)[0].langBtn._shown
-    open_from_menu(addon, "{ unit = 'target' }")
-    assert addon.run(EDITOR + "return ed.langDrop:IsShown()")
-
-
 def test_vote_kicked_is_never_offered_by_hand(addon):
     dungeon_group(addon)
     rows = {r.info.name: r for r in group_rows(addon)}
     assert "Vote-kicked" not in " ".join(marks_menu(addon, rows["Brakk"])) and "Rausgewählt" not in " ".join(marks_menu(addon, rows["Brakk"]))
     rows["Brakk"].tags["kicked"] = True
     assert any("Rausgewählt" in t for t in marks_menu(addon, rows["Brakk"]))  # gesetzt: abwählbar
+
+
+def test_addon_never_sends_messages():
+    # Fellow Travelers redet mit niemandem: kein Flüstern, keine Ignorierliste, keine Addon-Nachrichten
+    for name, src in lua_sources().items():
+        for call in ("SendChatMessage", "C_ChatInfo.SendAddonMessage", "AddIgnore", "C_FriendList.AddIgnore"):
+            assert call not in src, (name, call)

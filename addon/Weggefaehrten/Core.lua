@@ -32,63 +32,16 @@ ns.STAR_TEXT = { "Never again", "Bad", "Average", "Good", "Very good, gladly aga
 ns.STAR_COLOR = { "ff4040", "ff9933", "ffff66", "99ff66", "33ff99" }
 ns.ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 
--- Sprache, in der der Botenrabe flüstert (p.lang, gilt für alle Begegnungen; nil = unbekannt, dann Englisch)
-ns.LANGS = {
-  { id = "de", short = "DE", text = "Deutsch",     name = "German" },
-  { id = "en", short = "EN", text = "English",     name = "English" },
-  { id = "fr", short = "FR", text = "Français",    name = "French" },
-}
-ns.LANG_BY_ID = {}
-for _, l in ipairs(ns.LANGS) do ns.LANG_BY_ID[l.id] = l end
-
-function ns.Lang(p)
-  local id = p and p.lang
-  return ns.LANG_BY_ID[id or ""] and id or "en"
-end
-
--- Auswahl für Dropdowns: „Unbekannt (Englisch)“ zuerst, dann die Sprachen
-function ns:LangChoices()
-  local out = { { id = "unknown", text = L["Unknown (English)"] } }
-  for _, l in ipairs(ns.LANGS) do out[#out + 1] = { id = l.id, text = l.text } end
-  return out
-end
-
-function ns.LangChoice(p)
-  return (p and ns.LANG_BY_ID[p.lang or ""]) and p.lang or "unknown"
-end
-
-function ns:SetLang(p, id)
-  if not p then return end
-  if id == "unknown" or id == nil then
-    p.lang = nil
-  elseif ns.LANG_BY_ID[id] then
-    p.lang = id
-  else
-    return
-  end
-  if ns.OnChanged then ns:OnChanged(p) end
-end
-
 ns.DEFAULTS = {
-  warnJoin = true,
-  joinSound = true,     -- Ton, wenn jemand Bewertetes dazukommt (gut: Glocke, schlecht: Warnton)
-  tellLeader = false,   -- Raid: bei 1-2 Sternen fragen, ob der Raidleiter einen Hinweis bekommt (ab Werk aus)
+  joinNotice = true,    -- wen kennst du hier? Zeile beim Bilden der Gruppe, Meldung + Ton beim Beitritt (nur für dich)
   rateCircle = false,   -- Gilde und Freunde auch im Gruppe-Reiter bewerten (ab Werk aus: kein Bewertungs-Spam)
-  markKicks = true,     -- per Abstimmung Rausgewählte bekommen die Markierung „Vote-kicked“      -- Chat-Warnung, wenn ein schlecht bewerteter Spieler in die Gruppe kommt
+  markKicks = true,     -- per Abstimmung Rausgewählte bekommen die Markierung „Vote-kicked“
   warnBelow = 2,        -- bis zu wie vielen Sternen gewarnt wird
   afterDungeon = false, -- nach dem Dungeon das Bewertungsfenster zeigen (ab Werk aus: nur ein Tipp im Chat)
-  logMeetings = true,   -- Treffen in der Gruppe automatisch in die Chronik schreiben
   chatStars = true,
   minimapButton = true, -- eigener Knopf am Rand der Minikarte (Minimap.lua)
-  greetWhisper = false, -- Botenrabe: nach der Bewertung kurz flüstern (Gruss.lua); ab Werk aus
-  greetStyle = "relaxed", -- Botenrabe: relaxed (entspannt), rp (Rollenspiel), pro (ehrgeizig), GrussStile.lua
-  greetMid = false,     -- auch bei 2-4 Sternen flüstern (sonst nur 5 und 1)
-  ignoreOneStar = false, -- 1 Stern: nach dem Brief auf die Ignorierliste setzen; ab Werk aus
-  groupCheck = true,    -- beim Bilden einer Gruppe eine Zeile: wen kennst du hier? (Wiedersehen.lua)
-  reunionNotice = true, -- grüne Meldung, wenn jemand mit 4-5 Sternen dazukommt
-  reunionWhisper = false, -- bei 5 Sternen kurz „wieder zusammen!“ flüstern; ab Werk aus
-  pruneDays = 90,       -- unbewertete Spieler ohne Kontakt nach so vielen Tagen entfernen (0 = nie)
 }
+ns.PRUNE_DAYS = 90      -- unbewertete Spieler ohne Kontakt nach so vielen Tagen entfernen
 
 ns.byGuid, ns.byName = {}, {}
 
@@ -129,11 +82,6 @@ function ns:Opt(key)
   local o = ns.db and ns.db.options
   if o and o[key] ~= nil then return o[key] end
   return ns.DEFAULTS[key]
-end
-
--- Flüstert der Addon überhaupt? Nur dann zeigen Gruppenzeile und Profil die Sprache des Spielers.
-function ns:RavenOn()
-  return (ns:Opt("greetWhisper") or ns:Opt("reunionWhisper")) and true or false
 end
 
 function ns:SetOpt(key, value)
@@ -374,12 +322,6 @@ function ns:SessionOf(p)
   end
 end
 
--- Kennst du p aus einem Raid? Dann flüstert der Addon nie von selbst (kein Gruß, kein Wiedersehen).
-function ns:IsRaidContact(p)
-  local s = p and ns:SessionOf(p)
-  return (s and s.raid) and true or false
-end
-
 function ns:LastRating(p)
   for i = #p.entries, 1, -1 do
     if p.entries[i].kind == "r" then return p.entries[i] end
@@ -404,7 +346,6 @@ function ns:Rate(p, data)
   ns:ApplyRating(p, e, data)
   p.last = now
   if ns.OnChanged then ns:OnChanged(p) end
-  if data.stars and data.stars > 0 and ns.QueueGreeting then ns:QueueGreeting(p, e) end
   if data.stars and data.stars > 0 then
     ns:Hint("firstRating", L["Your ratings now show in tooltips, in chat and in the group finder. /wf opens the chronicle."])
   end
@@ -494,14 +435,14 @@ function ns:IsRated(p)
   return false
 end
 
--- Unbewertete Spieler ohne Kontakt seit `days` Tagen entfernen. Bewertete und solche mit Sprache bleiben immer.
+-- Unbewertete Spieler ohne Kontakt seit `days` Tagen entfernen. Bewertete bleiben immer.
 function ns:Prune(days)
-  days = days or ns:Opt("pruneDays")
+  days = days or ns.PRUNE_DAYS
   if not days or days <= 0 then return 0 end
   local limit = time() - days * 86400
   local n = 0
   for id, p in pairs(ns.db.players) do
-    if not ns:IsRated(p) and not p.lang and (p.last or 0) < limit then
+    if not ns:IsRated(p) and (p.last or 0) < limit then
       ns.db.players[id] = nil
       n = n + 1
     end
@@ -587,8 +528,6 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
   local cmd = msg:lower()
   if cmd == "gruppe" or cmd == "group" then
     ns:OpenGroupRating(true)
-  elseif cmd:match("^gru") or cmd:match("^greet") then
-    ns:PreviewGreetings(cmd:match("^%S+%s+(.+)$"))
   elseif cmd:match("^rate ") or cmd:match("^bewerten ") then
     -- /wf rate <Name> <1-5> [Notiz]
     local name, stars, note = msg:match("^%S+%s+(%S+)%s+(%d)%s*(.*)$")
@@ -616,7 +555,7 @@ SlashCmdList.WEGGEFAEHRTEN = function(msg)
     ns.debug = not ns.debug
     ns:Print("Debug messages " .. (ns.debug and "on" or "off") .. ".")
   elseif cmd == "hilfe" or cmd == "help" then
-    ns:Print(L["/wf  open window · /wf <name>  find player · /wf group  rate current group · /wf check  who do you know here? · /wf options · /wf greet  preview whispers"])
+    ns:Print(L["/wf  open window · /wf <name>  find player · /wf group  rate current group · /wf check  who do you know here? · /wf options"])
     ns:Print(L["Right-click a player portrait > Rate: stars, tags, note."])
     ns:Print(L["/wf rate <name> <1-5> [note] · /wf export · /wf import · /wf demo"])
   else

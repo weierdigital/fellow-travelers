@@ -9,7 +9,7 @@ ns.Date = Date
 function ns:AddTooltipLines(tt, p, label)
   if not (tt and p) then return false end
   local s = ns:Summary(p)
-  if s.ratings == 0 and s.meetings == 0 and not s.tags and not s.note and not p.lang then return false end
+  if s.ratings == 0 and s.meetings == 0 and not s.tags and not s.note then return false end
   tt:AddLine(" ")
   local head = "|cff66ccff" .. ns.TITLE .. "|r" .. (label and (" |cffaaaaaa" .. label .. "|r") or "")
   if s.stars then
@@ -29,7 +29,6 @@ function ns:AddTooltipLines(tt, p, label)
   local last = p.entries[#p.entries]
   if last then hist[#hist + 1] = L["last %s"]:format(Date(last.t)) .. (last.zone and (", " .. last.zone) or "") end
   if p.old and #p.old > 0 then hist[#hist + 1] = L["formerly: "] .. ns.ShortName(p.old[#p.old]) end
-  if p.lang then hist[#hist + 1] = L["speaks %s"]:format(ns.LANG_BY_ID[ns.Lang(p)].name) end
   local alts = ns:AltsOf(p)
   if #alts > 0 then
     local names = {}
