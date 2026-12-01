@@ -10,7 +10,7 @@ The ground rules for every update, so releases stay clean and boring.
 | GitHub | https://github.com/weierdigital/fellow-travelers (branch `main`) |
 | CurseForge | project ID **1842910**, game version **WoW Forever 1.60.1** |
 | Upload automation | `.github/workflows/release.yml`, runs on tags `v*` |
-| Secrets (GitHub > Settings > Secrets and variables > Actions) | secret `CF_API_TOKEN`; variables `CF_PROJECT_ID` = `1842910`, `CF_GAME_VERSIONS` = `[17314]` (WoW Forever 1.60.1) |
+| Secrets (GitHub > Settings > Secrets and variables > Actions) | secret `CF_API_TOKEN`; variable `CF_PROJECT_ID` = `1842910`. The game version is found by `tools/cf_upload.py` from the TOC (Interface 16001 = 1.60.1, type *WoW Forever*, ID 17053); every push shows it as a notice in the *Tests* run. Never type a game version ID by hand (17314 is Retail 12.1.7). |
 | Store page text, logo, images | `docs/curseforge/` (images at most 849 px wide; `social-preview.png` is the GitHub link preview, uploaded under Settings > General) |
 
 ## Version numbers
@@ -33,8 +33,8 @@ and the git tag `vx.y.z`. The release workflow refuses a tag that does not match
 7. **Tag and push the tag**: `git tag vx.y.z` then `git push origin vx.y.z`.
 8. The *Release* workflow tests, builds `dist/Weggefaehrten-x.y.z.zip`, creates a GitHub release with the changelog
    section and uploads the file to CurseForge as **release**.
-9. **Verify**: GitHub > Actions (green), GitHub > Releases (zip attached), CurseForge > Files (new file, game
-   version 1.60.1). Never upload the same version by hand as well.
+9. **Verify**: GitHub > Actions (green), GitHub > Releases (zip attached), CurseForge > Files (new file, flavor
+   **Forever**, game version 1.60.1, not Retail). Never upload the same version by hand as well.
 
 ## If something goes wrong
 

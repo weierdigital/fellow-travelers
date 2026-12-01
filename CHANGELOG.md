@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2
+
+- The CurseForge files for 0.9.0 and 0.9.1 were tagged for Retail by mistake. This version is the same addon,
+  correctly tagged for **WoW: Forever 1.60.1**, so the CurseForge app offers it to Forever players.
+
 ## 0.9.1
 
 - Fix: a wipe no longer counts as the end of a dungeon. Releasing your spirit to the graveyard outside used to open
