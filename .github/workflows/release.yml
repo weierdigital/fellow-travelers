@@ -4,8 +4,7 @@
 # CurseForge (optional, erst nach dem ersten Hand-Upload und Freigabe des Projekts):
 #   Secret   CF_API_TOKEN       https://legacy.curseforge.com/account/api-tokens
 #   Variable CF_PROJECT_ID      Projekt-ID (rechts auf der Projektseite)
-#   Variable CF_GAME_VERSIONS   JSON-Liste der Spielversions-IDs, z. B. [12345]
-#                               (IDs: https://wow.curseforge.com/api/game/versions?token=...)
+#   Spielversion: tools/cf_upload.py ermittelt sie selbst aus der TOC (Interface 16001 = 1.60.1, Typ Forever).
 name: Release
 
 on:
@@ -50,28 +49,6 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
-          CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
           ZIP: ${{ steps.build.outputs.zip }}
           VERSION: ${{ steps.build.outputs.version }}
-        run: |
-          python - <<'EOF'
-          import json, os
-          # CF_GAME_VERSIONS: "[12345]" or just "12345"; CurseForge wants a list
-          versions = json.loads(os.environ["CF_GAME_VERSIONS"])
-          if not isinstance(versions, list):
-              versions = [versions]
-          meta = {
-              "changelog": open("release-notes.md", encoding="utf-8").read() or "See CHANGELOG.md",
-              "changelogType": "markdown",
-              "displayName": f"Fellow Travelers {os.environ['VERSION']}",
-              "gameVersions": versions,
-              "releaseType": "release",
-          }
-          open("cf-meta.json", "w", encoding="utf-8").write(json.dumps(meta))
-          EOF
-          PROJECT_ID=$(echo "$CF_PROJECT_ID" | tr -dc '0-9')   # tolerate "[1842910]" or spaces
-          curl --fail-with-body -sS \
-            -H "X-Api-Token: $CF_API_TOKEN" \
-            -F "metadata=<cf-meta.json" \
-            -F "file=@$ZIP" \
-            "https://wow.curseforge.com/api/projects/$PROJECT_ID/upload-file"
+        run: python tools/cf_upload.py
