@@ -1,0 +1,14 @@
+name: Idea
+description: Suggest an improvement
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: Fellow Travelers does one thing (remember who you enjoy playing with) and stays quiet by default. Ideas that fit that are very welcome.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like, and in which situation would it help?
+    validations:
+      required: true

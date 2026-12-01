@@ -1,0 +1,5 @@
+# Text files always with LF (Lua, Python, Markdown, TOC); WoW reads both, this stops the CRLF warnings on Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary

@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping! Please keep player names out of the report (use "player A", "player B").
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+      description: Shown in the AddOns list or with `/wf test`
+      placeholder: "0.9.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Game client
+      options:
+        - WoW: Forever
+        - Other (please say which)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: selftest
+    attributes:
+      label: Output of /wf test (optional)
+      render: text
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua error (optional)
+      description: If WoW showed an error, paste it here (/console scriptErrors 1 shows errors in game)
+      render: text
