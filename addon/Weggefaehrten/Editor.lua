@@ -345,7 +345,7 @@ local function BuildEditor()
   row.note:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -216)
 
   -- Sprache fürs Flüstern
-  Heading(f, L["Whisper in"], -250)
+  f.langHead = Heading(f, L["Whisper in"], -250)
   f.langDrop = ns:Dropdown(row, 200, {
     title = L["Whisper in"],
     tip = L["Kept for all meetings. Unknown players get English."],
@@ -365,6 +365,7 @@ local function BuildEditor()
 
   -- Verlauf
   local logHead = Heading(f, L["History"], LOG_TOP + 8)
+  f.logHead = logHead
   f.logCount = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.logCount:SetPoint("LEFT", logHead, "RIGHT", 6, 0)
   logHead.line:SetPoint("LEFT", f.logCount, "RIGHT", 8, 0)
@@ -426,6 +427,17 @@ function ns:OpenEditor(info, p, entry)
     editor.status:SetText(e and L["adds to the entry from %s"]:format(ns.Date(e.t)) or L["new rating, a click saves at once"])
   end
   SetPortrait(editor, info and info.unit, (info and info.class) or (p and p.class))
+  -- Sprache nur, wenn der Botenrabe flüstert; sonst rückt der Verlauf nach oben
+  local raven = ns:RavenOn()
+  editor.langHead:SetShown(raven)
+  editor.langHead.line:SetShown(raven)
+  editor.langDrop:SetShown(raven)
+  local top = raven and LOG_TOP or (LOG_TOP + 74)
+  editor.logHead:ClearAllPoints()
+  editor.logHead:SetPoint("TOPLEFT", editor, "TOPLEFT", 18, top + 8)
+  editor.log:ClearAllPoints()
+  editor.log:SetPoint("TOPLEFT", editor, "TOPLEFT", 20, top - 12)
+  editor.log:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -34, 44)
   RefreshFacts(editor)
   RefreshLog(editor)
   Place(editor)

@@ -336,11 +336,13 @@ local function Build(f)
 
   f.rate = ns:Button(f, L["Profile / Rate"], 130, function() if win.selected then ns:OpenEditor(nil, win.selected) end end)
   f.rate:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 244, 8)
-  f.delete = ns:Button(f, L["Delete player"], 120, function()
+  f.delete = TextButton(f, L["Delete player"], function()
     if win.selected then StaticPopup_Show("WEGGEFAEHRTEN_DELETE",
       L["Delete %s and the whole chronicle?"]:format(ns.ShortName(win.selected.name)), nil, win.selected) end
   end)
-  f.delete:SetPoint("LEFT", f.rate, "RIGHT", 8, 0)
+  f.delete:SetSize(140, 14)
+  f.delete:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 12)
+  f.delete.label:SetTextColor(0.8, 0.45, 0.45)
   return f
 end
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3
+
+- **Simpler windows:** the whisper language (group rows and profile) only shows when the raven is turned on.
+  Without it, the profile history moves up.
+- **Options** are grouped into *Basics*, *More* and *Raven*.
+- The tag *Vote-kicked* is no longer offered as a button; the addon sets it by itself (you can still remove it).
+- Chronicle: *Delete player* is now a small link instead of a big button next to *Profile / Rate*.
+- Group tab: the column *before* is now called *History*.
+
 ## 0.9.2
 
 - The CurseForge files for 0.9.0 and 0.9.1 were tagged for Retail by mistake. This version is the same addon,

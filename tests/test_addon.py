@@ -1406,3 +1406,26 @@ def test_wipe_then_leaving_alive_or_leaving_group_asks():
     b.fire("GROUP_ROSTER_UPDATE")
     b.run("_runTimers()")
     assert {r.info.name for r in group_rows(b)} == {"Brakk"}
+
+
+def test_simple_windows_without_raven(addon):
+    # Botenrabe aus (ab Werk): keine Sprachspalte in der Gruppe, kein Abschnitt „Flüstern auf“ im Profil
+    dungeon_group(addon)
+    row = group_rows(addon)[0]
+    assert not row.langBtn._shown
+    addon.run(f"_units.target = {PARTY_B}")
+    open_from_menu(addon, "{ unit = 'target' }")
+    assert not addon.run(EDITOR + "return ed.langDrop:IsShown()")
+    # Rabe an: beides wieder da
+    addon.run(RAVEN_ON + "ns:OpenGroupRating(false)")
+    assert group_rows(addon)[0].langBtn._shown
+    open_from_menu(addon, "{ unit = 'target' }")
+    assert addon.run(EDITOR + "return ed.langDrop:IsShown()")
+
+
+def test_vote_kicked_is_never_offered_by_hand(addon):
+    dungeon_group(addon)
+    rows = {r.info.name: r for r in group_rows(addon)}
+    assert "Vote-kicked" not in " ".join(marks_menu(addon, rows["Brakk"])) and "Rausgewählt" not in " ".join(marks_menu(addon, rows["Brakk"]))
+    rows["Brakk"].tags["kicked"] = True
+    assert any("Rausgewählt" in t for t in marks_menu(addon, rows["Brakk"]))  # gesetzt: abwählbar

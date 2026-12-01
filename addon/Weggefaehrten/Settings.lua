@@ -6,28 +6,21 @@ local RefreshUILang
 
 -- Was in den Einstellungen steht, in Gruppen. key = Option in ns.DEFAULTS
 local SECTIONS = {
-  { title = "Group", items = {
+  { title = "Basics", items = {
     { key = "groupCheck", text = "Group check: when a group forms, show who you know" },
-    { key = "reunionNotice", text = "Report a reunion when someone with 4-5 stars joins" },
-    { key = "reunionWhisper", text = "At 5 stars whisper a short \"together again!\"" },
     { key = "warnJoin", text = "Warn when someone with 1-2 stars joins" },
     { key = "joinSound", text = "Play a sound when someone you rated joins (only you hear it)" },
-    { key = "tellLeader", text = "In a raid: offer to whisper the raid leader about players with 1-2 stars" },
-    { key = "markKicks", text = "Tag players who were vote-kicked (reason as note)" },
     { key = "afterDungeon", text = "Show the group tab after every dungeon" },
-    { key = "rateCircle", text = "Also rate guild members and friends in the group tab" },
-    { key = "logMeetings", text = "Write group meetings into the chronicle" },
-  } },
-  { title = "Raven (whisper after rating)", items = {
-    { key = "greetWhisper", text = "Whisper briefly at 5 and 1 star (in a dungeon only after you leave)" },
-    { key = "greetStyle", text = "Style", choice = "GREET_STYLES" },
-    { key = "greetMid", text = "Whisper at 2-4 stars too" },
-    { key = "ignoreOneStar", text = "At 1 star, put them on your ignore list afterwards" },
-  } },
-  { title = "Display and data", items = {
     { key = "chatStars", text = "Stars in front of chat messages from rated players" },
     { key = "minimapButton", text = "Show the minimap button",
       set = function(on) ns:SetOpt("minimapButton", on) if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end end },
+  } },
+  { title = "More", items = {
+    { key = "reunionNotice", text = "Report a reunion when someone with 4-5 stars joins" },
+    { key = "rateCircle", text = "Also rate guild members and friends in the group tab" },
+    { key = "markKicks", text = "Tag players who were vote-kicked (reason as note)" },
+    { key = "tellLeader", text = "In a raid: offer to whisper the raid leader about players with 1-2 stars" },
+    { key = "logMeetings", text = "Write group meetings into the chronicle" },
     { key = "pruneDays", text = "Remove unrated players after 90 days without contact",
       get = function() return (ns:Opt("pruneDays") or 0) > 0 end,
       set = function(on)
@@ -37,6 +30,13 @@ local SECTIONS = {
           if n > 0 then ns:Print(L["%d unrated players removed."]:format(n)) end
         end
       end },
+  } },
+  { title = "Raven (whisper after rating)", column = 2, items = {
+    { key = "greetWhisper", text = "Whisper briefly at 5 and 1 star (in a dungeon only after you leave)" },
+    { key = "greetStyle", text = "Style", choice = "GREET_STYLES" },
+    { key = "greetMid", text = "Whisper at 2-4 stars too" },
+    { key = "ignoreOneStar", text = "At 1 star, put them on your ignore list afterwards" },
+    { key = "reunionWhisper", text = "At 5 stars whisper a short \"together again!\"" },
   } },
 }
 
@@ -116,9 +116,11 @@ local function BuildInto(f, withTitle)
     return y - 8
   end
 
-  Section(SECTIONS[1], cols[1], top)
-  local y = top
-  for i = 2, #SECTIONS do y = Section(SECTIONS[i], cols[2], y) end
+  -- links Basics und More, rechts der Botenrabe (column = 2), darunter Sprache und Daten
+  local left, y = top, top
+  for _, sec in ipairs(SECTIONS) do
+    if sec.column == 2 then y = Section(sec, cols[2], y) else left = Section(sec, cols[1], left) end
+  end
 
   -- Sprache der Oberfläche
   y = Head(L["Addon language"], cols[2], y)

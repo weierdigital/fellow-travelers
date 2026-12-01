@@ -22,7 +22,7 @@ ns.TAGS = {
   { id = "heal",    short = "Healer", text = "Good healer" },
   { id = "dd",      short = "Damage", text = "Good damage" },
   { id = "nett",    short = "Nice",   text = "Friendly / helpful" },
-  { id = "kicked",  short = "Kicked", text = "Vote-kicked",        bad = true }, -- setzt Group.lua von selbst
+  { id = "kicked",  short = "Kicked", text = "Vote-kicked",        bad = true, auto = true }, -- nur von selbst (Group.lua)
 }
 ns.TAG_BY_ID = {}
 for _, tag in ipairs(ns.TAGS) do ns.TAG_BY_ID[tag.id] = tag end
@@ -129,6 +129,11 @@ function ns:Opt(key)
   local o = ns.db and ns.db.options
   if o and o[key] ~= nil then return o[key] end
   return ns.DEFAULTS[key]
+end
+
+-- Flüstert der Addon überhaupt? Nur dann zeigen Gruppenzeile und Profil die Sprache des Spielers.
+function ns:RavenOn()
+  return (ns:Opt("greetWhisper") or ns:Opt("reunionWhisper")) and true or false
 end
 
 function ns:SetOpt(key, value)

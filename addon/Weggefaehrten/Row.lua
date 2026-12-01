@@ -98,7 +98,7 @@ function RowMethods:LayoutChips(role)
   local x, y, w = self.chipX or 188, self.chipY or -26, self.chipW or CHIP_W
   for _, chip in ipairs(self.chips) do
     local id = chip.tagId
-    local show = not (id == "tank" or id == "heal" or id == "dd") or not own or id == own or self.tags[id]
+    local show = ns.TagFits(id, role, self.tags)
     chip:ClearAllPoints()
     if show then
       if self.chipWrap and x + w > self.width - 16 then x, y = self.chipX or 188, y - 23 end
@@ -125,6 +125,7 @@ end
 
 function RowMethods:RefreshLang()
   if self.langBtn then
+    self.langBtn:SetShown(ns:RavenOn())
     local id = ns.LangChoice(self.player)
     self.langBtn.text:SetText(id == "unknown" and "|cff888888?|r" or ns.LANG_BY_ID[id].short)
   end
@@ -325,7 +326,10 @@ end
 -- Welche Markierungen passen? Gute nur zur Rolle (ohne Rolle alle), schlechte und „Nett“ immer, gesetzte immer.
 function ns.TagFits(id, role, tags)
   local own = ROLE_TAG[role or ""]
-  return not (id == "tank" or id == "heal" or id == "dd") or not own or id == own or (tags and tags[id]) and true or false
+  if tags and tags[id] then return true end
+  local tag = ns.TAG_BY_ID[id]
+  if tag and tag.auto then return false end -- z. B. „Vote-kicked“ setzt nur das Addon selbst
+  return not (id == "tank" or id == "heal" or id == "dd") or not own or id == own
 end
 
 function RowMethods:ToggleTag(id)
